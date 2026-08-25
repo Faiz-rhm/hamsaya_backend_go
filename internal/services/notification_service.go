@@ -731,6 +731,17 @@ func (s *NotificationService) sendPushNotification(ctx context.Context, notifica
 		ChannelID: channelForType(notification.Type),
 	}
 
+	// App-icon badge. iOS only paints one when the payload carries aps.badge,
+	// so send the user's live unread total with every push. Read straight from
+	// the repo — the cached counter can be up to unreadCountTTL stale, and the
+	// row for this very notification was just inserted.
+	if count, err := s.notificationRepo.GetUnreadCount(ctx, notification.UserID, nil); err == nil {
+		payload.Badge = &count
+	} else {
+		s.logger.Warn("badge count lookup failed; sending push without badge",
+			zap.Error(err), zap.String("user_id", notification.UserID))
+	}
+
 	// iOS is APNs-only: if the user has any native APNs token the device is an
 	// iPhone, and also sending via FCM (Firebase relays to the same APNs) would
 	// deliver every push twice. So APNs takes precedence — only fall back to FCM
