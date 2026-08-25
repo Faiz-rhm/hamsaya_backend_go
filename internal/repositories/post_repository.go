@@ -732,6 +732,14 @@ func (r *postRepository) GetFeed(ctx context.Context, filter *models.FeedFilter)
 		queryBuilder.WriteString(" AND status = true")
 	}
 
+	if filter.Expired != nil {
+		if *filter.Expired {
+			queryBuilder.WriteString(" AND expired_at IS NOT NULL AND expired_at <= NOW()")
+		} else {
+			queryBuilder.WriteString(" AND (expired_at IS NULL OR expired_at > NOW())")
+		}
+	}
+
 	args := []interface{}{}
 	argCount := 1
 
@@ -907,6 +915,14 @@ func (r *postRepository) CountFeed(ctx context.Context, filter *models.FeedFilte
 	`)
 	if !filter.IncludeInactive {
 		queryBuilder.WriteString(" AND status = true")
+	}
+
+	if filter.Expired != nil {
+		if *filter.Expired {
+			queryBuilder.WriteString(" AND expired_at IS NOT NULL AND expired_at <= NOW()")
+		} else {
+			queryBuilder.WriteString(" AND (expired_at IS NULL OR expired_at > NOW())")
+		}
 	}
 
 	args := []interface{}{}

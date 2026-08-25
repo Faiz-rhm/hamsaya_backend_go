@@ -767,6 +767,9 @@ func (h *PostHandler) GetPersonalizedFeed(c *gin.Context) {
 // @Security BearerAuth
 // @Param limit query int false "Limit" default(20)
 // @Param offset query int false "Offset" default(0)
+// @Param type query string false "Post type (e.g. SELL)"
+// @Param sold query bool false "Sold status"
+// @Param expired query bool false "SELL only: true = expired listings, false = still live"
 // @Success 200 {object} utils.Response{data=[]models.PostResponse}
 // @Failure 401 {object} utils.Response
 // @Failure 500 {object} utils.Response
@@ -824,6 +827,14 @@ func (h *PostHandler) GetMyPosts(c *gin.Context) {
 	if soldStr := c.Query("sold"); soldStr != "" {
 		if s, err := strconv.ParseBool(soldStr); err == nil {
 			filter.Sold = &s
+		}
+	}
+
+	// Filter by expiry window (true = expired only, false = still live). Lets
+	// the owner's Selling / Expired tabs paginate server-side.
+	if expiredStr := c.Query("expired"); expiredStr != "" {
+		if e, err := strconv.ParseBool(expiredStr); err == nil {
+			filter.Expired = &e
 		}
 	}
 

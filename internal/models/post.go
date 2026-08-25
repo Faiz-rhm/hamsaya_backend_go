@@ -425,6 +425,13 @@ type FeedFilter struct {
 	// can see their own inactive/expired posts (e.g. the Expired tab).
 	IncludeInactive bool `json:"-"`
 
+	// Expired filters SELL posts by their expiry window: true keeps only
+	// posts whose expired_at has passed, false keeps posts that are still
+	// live (expired_at in the future or unset). Nil applies no filter.
+	// Used by the owner's "Your listing" tabs so Selling / Expired paginate
+	// server-side instead of being split on the client.
+	Expired *bool `json:"-"`
+
 	// HideUnpromotedSell suppresses SELL posts from the feed unless they
 	// have is_promoted = true. Used by the home feed so the marketplace
 	// does not drown out social posts; SELL posts continue to appear in
