@@ -28,6 +28,10 @@ type AppVersionResponse struct {
 	MinBuild    int    `json:"min_build"`    // below this → force update (block)
 	LatestBuild int    `json:"latest_build"` // below this → soft prompt
 	StoreURL    string `json:"store_url"`
+	// ForceUpdate promotes the soft prompt to a blocking one: below
+	// LatestBuild is treated exactly like below MinBuild. Set via
+	// APP_FORCE_UPDATE when every release must be mandatory.
+	ForceUpdate bool `json:"force_update"`
 }
 
 // GetAppVersion handles GET /api/v1/app/version?platform=ios|android
@@ -38,7 +42,7 @@ type AppVersionResponse struct {
 func (h *AppVersionHandler) GetAppVersion(c *gin.Context) {
 	platform := c.Query("platform")
 
-	resp := AppVersionResponse{Platform: platform}
+	resp := AppVersionResponse{Platform: platform, ForceUpdate: h.cfg.ForceUpdate}
 	switch platform {
 	case "ios":
 		resp.MinBuild = h.cfg.MinBuildIOS

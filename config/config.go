@@ -206,6 +206,13 @@ type AppVersionConfig struct {
 	LatestBuildAndroid int   // APP_LATEST_BUILD_ANDROID
 	StoreURLIOS       string // APP_STORE_URL_IOS
 	StoreURLAndroid   string // APP_STORE_URL_ANDROID
+
+	// ForceUpdate (APP_FORCE_UPDATE) makes *every* release mandatory: any build
+	// below LatestBuild gets the blocking update screen instead of the
+	// dismissible prompt, without ops having to bump MinBuild too. Leave it
+	// false while a store rollout is still in review / staged — otherwise users
+	// are blocked from an app whose update they cannot download yet.
+	ForceUpdate bool
 }
 
 // APNsConfig holds Apple Push Notification service .p8 auth-key credentials.
@@ -363,6 +370,7 @@ func Load() (*Config, error) {
 			LatestBuildAndroid: viper.GetInt("APP_LATEST_BUILD_ANDROID"),
 			StoreURLIOS:        viper.GetString("APP_STORE_URL_IOS"),
 			StoreURLAndroid:    viper.GetString("APP_STORE_URL_ANDROID"),
+			ForceUpdate:        viper.GetBool("APP_FORCE_UPDATE"),
 		},
 		Geocoding: GeocodingConfig{
 			APIKey:   viper.GetString("GEOCODING_API_KEY"),
