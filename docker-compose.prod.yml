@@ -204,7 +204,7 @@ services:
       # CORS
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://hamsaya.app,https://www.hamsaya.app}
       CORS_ALLOWED_METHODS: "GET,POST,PUT,DELETE,OPTIONS,PATCH"
-      CORS_ALLOWED_HEADERS: "Authorization,Content-Type,Accept,Origin,User-Agent,X-Requested-With"
+      CORS_ALLOWED_HEADERS: "Authorization,Content-Type,Accept,Origin,User-Agent,X-Requested-With,X-Device-Id,X-App-Version,X-Build-Number,X-Package-Name"
       CORS_ALLOW_CREDENTIALS: "true"
 
       # Rate Limiting

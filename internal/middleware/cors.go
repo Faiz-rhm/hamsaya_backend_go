@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"net/url"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -30,6 +31,13 @@ func CORS(cfg config.CORSConfig) gin.HandlerFunc {
 				break
 			}
 		}
+		// Flutter's local web runner chooses a new localhost port unless one
+		// is supplied explicitly. Permit only plain-HTTP loopback origins so
+		// local web builds can call the production API without opening CORS to
+		// arbitrary websites. Authentication and API authorization still apply.
+		if !allowed && isLoopbackWebOrigin(origin) {
+			allowed = true
+		}
 
 		if allowed {
 			c.Header("Access-Control-Allow-Origin", origin)
@@ -53,4 +61,13 @@ func CORS(cfg config.CORSConfig) gin.HandlerFunc {
 
 		c.Next()
 	}
+}
+
+func isLoopbackWebOrigin(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "http" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+		return false
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	return host == "localhost" || host == "127.0.0.1" || host == "::1"
 }

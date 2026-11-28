@@ -502,7 +502,7 @@ func Load() (*Config, error) {
 			cfg.CORS.AllowedMethods = []string{"GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"}
 		}
 		if len(cfg.CORS.AllowedHeaders) == 0 {
-			cfg.CORS.AllowedHeaders = []string{"Content-Type", "Authorization", "Accept", "Origin", "User-Agent", "X-CSRF-Token", "X-Device-Info"}
+			cfg.CORS.AllowedHeaders = []string{"Content-Type", "Authorization", "Accept", "Origin", "User-Agent", "X-CSRF-Token", "X-Device-Info", "X-Device-Id", "X-App-Version", "X-Build-Number", "X-Package-Name"}
 		}
 		if !cfg.CORS.AllowCredentials {
 			// Admin SPA depends on credentialed cross-origin requests when
