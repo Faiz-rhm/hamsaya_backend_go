@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -87,8 +88,25 @@ type OAuthUserInfo struct {
 	Provider       string
 }
 
+func oauthAudiences(clientID, webClientID string) []string {
+	var audiences []string
+	for _, id := range []string{clientID, webClientID} {
+		if id = strings.TrimSpace(id); id != "" {
+			audiences = append(audiences, id)
+		}
+	}
+	return audiences
+}
+
 // VerifyGoogleToken verifies a Google ID token and returns user info
 func (s *OAuthService) VerifyGoogleToken(ctx context.Context, idToken string) (*OAuthUserInfo, error) {
+	google := s.cfg.OAuth.Google
+	audiences := oauthAudiences(google.ClientID, google.WebClientID)
+	if len(audiences) == 0 {
+		s.logger.Warn("Google OAuth client IDs are missing; refusing token verification")
+		return nil, utils.NewInternalError("Google OAuth not configured (GOOGLE_CLIENT_ID or GOOGLE_WEB_CLIENT_ID required)", nil)
+	}
+
 	// Verify token with Google's tokeninfo endpoint
 	url := fmt.Sprintf("https://oauth2.googleapis.com/tokeninfo?id_token=%s", idToken)
 
@@ -120,20 +138,10 @@ func (s *OAuthService) VerifyGoogleToken(ctx context.Context, idToken string) (*
 		return nil, utils.NewInternalError("Failed to decode user info", err)
 	}
 
-	// Verify the token is for our app. tokeninfo proves Google signed the
-	// token, NOT that it was minted for THIS client. Without checking `aud`,
-	// any third-party Google OAuth client's id_token would authenticate on
-	// our backend. Fail-closed: if APPLE_CLIENT_ID-equivalent (GOOGLE_CLIENT_ID)
-	// is unset we refuse to verify rather than accept everything.
-	expectedAud := s.cfg.OAuth.Google.ClientID
-	if expectedAud == "" {
-		s.logger.Warn("GOOGLE_CLIENT_ID not configured; refusing Google token verification")
-		return nil, utils.NewInternalError("Google OAuth not configured (GOOGLE_CLIENT_ID missing)", nil)
-	}
-	if userInfo.Aud != expectedAud {
+	// The token must have been minted for one of Hamsaya's configured clients.
+	if !slices.Contains(audiences, userInfo.Aud) {
 		s.logger.Warn("Google token aud mismatch",
 			zap.String("got_aud", userInfo.Aud),
-			zap.String("expected_aud", expectedAud),
 		)
 		return nil, utils.NewUnauthorizedError("Google token not minted for this client", nil)
 	}
@@ -166,15 +174,16 @@ func (s *OAuthService) VerifyGoogleToken(ctx context.Context, idToken string) (*
 //  4. Validate `iss`, `aud`, and `exp` claims.
 //  5. Extract `sub`, `email`, `email_verified`.
 func (s *OAuthService) VerifyAppleToken(ctx context.Context, idToken string) (*OAuthUserInfo, error) {
-	clientID := s.cfg.OAuth.Apple.ClientID
-	if clientID == "" {
-		return nil, utils.NewInternalError("Apple OAuth not configured (APPLE_CLIENT_ID missing)", nil)
+	apple := s.cfg.OAuth.Apple
+	audiences := oauthAudiences(apple.ClientID, apple.WebClientID)
+	if len(audiences) == 0 {
+		return nil, utils.NewInternalError("Apple OAuth not configured (APPLE_CLIENT_ID or APPLE_WEB_CLIENT_ID required)", nil)
 	}
 
 	parser := jwt.NewParser(
 		jwt.WithValidMethods([]string{"RS256"}),
 		jwt.WithIssuer("https://appleid.apple.com"),
-		jwt.WithAudience(clientID),
+		jwt.WithAudience(audiences...),
 		jwt.WithExpirationRequired(),
 	)
 
@@ -196,7 +205,6 @@ func (s *OAuthService) VerifyAppleToken(ctx context.Context, idToken string) (*O
 					zap.Any("aud", dbgClaims["aud"]),
 					zap.Any("iss", dbgClaims["iss"]),
 					zap.Any("sub", dbgClaims["sub"]),
-					zap.String("expected_aud", clientID),
 				)
 			} else {
 				s.logger.Warn("Apple token verification failed", zap.Error(err))

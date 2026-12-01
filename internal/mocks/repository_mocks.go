@@ -899,8 +899,8 @@ func (m *MockBusinessRepository) GetAttachmentsByBusinessID(ctx context.Context,
 	return args.Get(0).([]*models.BusinessAttachment), args.Error(1)
 }
 
-func (m *MockBusinessRepository) DeleteAttachment(ctx context.Context, attachmentID string) error {
-	args := m.Called(ctx, attachmentID)
+func (m *MockBusinessRepository) DeleteAttachment(ctx context.Context, businessID, attachmentID string) error {
+	args := m.Called(ctx, businessID, attachmentID)
 	return args.Error(0)
 }
 

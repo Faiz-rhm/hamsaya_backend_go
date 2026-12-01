@@ -57,7 +57,8 @@ func (h *ProfileHandler) GetMyProfile(c *gin.Context) {
 	}
 
 	// Get profile
-	profile, err := h.profileService.GetProfile(c.Request.Context(), userID.(string), nil)
+	ownerID := userID.(string)
+	profile, err := h.profileService.GetProfile(c.Request.Context(), ownerID, &ownerID)
 	if err != nil {
 		h.handleError(c, err)
 		return

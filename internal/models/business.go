@@ -130,8 +130,8 @@ type UpdateBusinessRequest struct {
 	Description    *string  `json:"description,omitempty" validate:"omitempty,max=5000"`
 	Address        *string  `json:"address,omitempty" validate:"omitempty,max=500"`
 	PhoneNumber    *string  `json:"phone_number,omitempty" validate:"omitempty,max=20"`
-	Email          *string  `json:"email,omitempty" validate:"omitempty,email"`
-	Website        *string  `json:"website,omitempty" validate:"omitempty,url"`
+	Email          *string  `json:"email,omitempty" validate:"omitzero,email"`
+	Website        *string  `json:"website,omitempty" validate:"omitzero,url"`
 	AdditionalInfo *string  `json:"additional_info,omitempty"`
 	Status         *bool    `json:"status,omitempty"`
 	Latitude       *float64 `json:"latitude,omitempty"`

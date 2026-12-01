@@ -240,7 +240,7 @@ func (s *ProfileService) UpdateProfile(ctx context.Context, userID string, req *
 	// (POST /auth/send-verification-email), which mobile invokes on entering the
 	// verify-email screen. Auto-sending here too produced two emails per signup.
 
-	return s.GetProfile(ctx, userID, nil)
+	return s.GetProfile(ctx, userID, &userID)
 }
 
 // UpdateAvatar updates a user's avatar

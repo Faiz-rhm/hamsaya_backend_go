@@ -625,7 +625,7 @@ func (s *BusinessService) DeleteGalleryImage(ctx context.Context, businessID, us
 	}
 
 	// Delete attachment
-	if err := s.businessRepo.DeleteAttachment(ctx, attachmentID); err != nil {
+	if err := s.businessRepo.DeleteAttachment(ctx, businessID, attachmentID); err != nil {
 		s.logger.Error("Failed to delete gallery image", zap.String("attachment_id", attachmentID), zap.Error(err))
 		return utils.NewInternalError("Failed to delete gallery image", err)
 	}

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -9,10 +10,12 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/hamsaya/backend/internal/mocks"
+	"github.com/hamsaya/backend/internal/models"
 	"github.com/hamsaya/backend/internal/services"
 	"github.com/hamsaya/backend/internal/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
 
@@ -90,6 +93,44 @@ func TestProfileHandler_GetMyProfile(t *testing.T) {
 		assert.Equal(t, http.StatusInternalServerError, w.Code)
 		userRepo.AssertExpectations(t)
 	})
+}
+
+func TestProfileHandler_OwnerCompletion(t *testing.T) {
+	userRepo := new(mocks.MockUserRepository)
+	postRepo := new(mocks.MockPostRepository)
+	relationships := new(mocks.MockRelationshipsRepository)
+	user := testutil.CreateTestUser(profileTestUserID, "owner@example.com")
+	profile := testutil.CreateTestProfile(profileTestUserID, "Test", "Owner")
+	profile.Avatar = &models.Photo{URL: "https://example.com/avatar.webp"}
+	userRepo.On("GetByID", mock.Anything, profileTestUserID).Return(user, nil)
+	userRepo.On("GetProfileByUserID", mock.Anything, profileTestUserID).Return(profile, nil)
+	userRepo.On("UpdateProfile", mock.Anything, profile).Return(nil).Once()
+	postRepo.On("CountPostsByUser", mock.Anything, profileTestUserID).Return(0, nil)
+	relationships.On("GetFollowersCount", mock.Anything, profileTestUserID).Return(0, nil)
+	relationships.On("GetFollowingCount", mock.Anything, profileTestUserID).Return(0, nil)
+	router := newProfileRouter(t, userRepo, postRepo, relationships)
+
+	read := httptest.NewRecorder()
+	router.ServeHTTP(read, httptest.NewRequest(http.MethodGet, "/api/v1/users/me", nil))
+	require.Equal(t, http.StatusOK, read.Code, read.Body.String())
+	var initial models.FullProfileResponse
+	require.NoError(t, json.Unmarshal(read.Body.Bytes(), &initial))
+	assert.Equal(t, 37, initial.CompletionPercent)
+	assert.ElementsMatch(t, []string{"about", "gender", "province", "district", "location"}, initial.MissingFields)
+	assert.Equal(t, user.Email, initial.Email)
+
+	updated := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/users/me", strings.NewReader(`{"about":"Hi, neighbors"}`))
+	req.Header.Set("Content-Type", "application/json")
+	router.ServeHTTP(updated, req)
+	require.Equal(t, http.StatusOK, updated.Code, updated.Body.String())
+	var result struct {
+		Data models.FullProfileResponse `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(updated.Body.Bytes(), &result))
+	assert.Equal(t, 50, result.Data.CompletionPercent)
+	assert.NotContains(t, result.Data.MissingFields, "about")
+	userRepo.AssertExpectations(t)
 }
 
 // --- GetUserProfile ---

@@ -107,6 +107,9 @@ func TestProfileService_GetProfile(t *testing.T) {
 				require.NotNil(t, resp)
 				assert.False(t, resp.IsBlocked)
 				assert.True(t, resp.HasBlockedMe)
+				assert.Zero(t, resp.CompletionPercent)
+				assert.Empty(t, resp.MissingFields)
+				assert.Empty(t, resp.Email)
 			},
 		},
 		{

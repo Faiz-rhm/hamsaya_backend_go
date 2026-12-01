@@ -37,7 +37,7 @@ type BusinessRepository interface {
 	// Gallery
 	AddAttachment(ctx context.Context, attachment *models.BusinessAttachment) error
 	GetAttachmentsByBusinessID(ctx context.Context, businessID string) ([]*models.BusinessAttachment, error)
-	DeleteAttachment(ctx context.Context, attachmentID string) error
+	DeleteAttachment(ctx context.Context, businessID, attachmentID string) error
 
 	// Followers
 	Follow(ctx context.Context, businessID, userID string) error
@@ -854,14 +854,14 @@ func (r *businessRepository) GetAttachmentsByBusinessID(ctx context.Context, bus
 }
 
 // DeleteAttachment soft deletes a gallery attachment
-func (r *businessRepository) DeleteAttachment(ctx context.Context, attachmentID string) error {
+func (r *businessRepository) DeleteAttachment(ctx context.Context, businessID, attachmentID string) error {
 	query := `
 		UPDATE business_attachments
-		SET deleted_at = $2
-		WHERE id = $1 AND deleted_at IS NULL
+		SET deleted_at = $3
+		WHERE business_profile_id = $1 AND id = $2 AND deleted_at IS NULL
 	`
 
-	_, err := r.db.Pool.Exec(ctx, query, attachmentID, time.Now())
+	_, err := r.db.Pool.Exec(ctx, query, businessID, attachmentID, time.Now())
 	return err
 }
 

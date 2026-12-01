@@ -155,15 +155,17 @@ type OAuthConfig struct {
 // GoogleOAuthConfig holds Google OAuth configuration
 type GoogleOAuthConfig struct {
 	ClientID     string
+	WebClientID  string
 	ClientSecret string
 }
 
 // AppleOAuthConfig holds Apple OAuth configuration
 type AppleOAuthConfig struct {
-	ClientID   string
-	TeamID     string
-	KeyID      string
-	PrivateKey string
+	ClientID    string
+	WebClientID string
+	TeamID      string
+	KeyID       string
+	PrivateKey  string
 }
 
 // FacebookOAuthConfig holds Facebook OAuth configuration
@@ -325,13 +327,15 @@ func Load() (*Config, error) {
 		OAuth: OAuthConfig{
 			Google: GoogleOAuthConfig{
 				ClientID:     viper.GetString("GOOGLE_CLIENT_ID"),
+				WebClientID:  viper.GetString("GOOGLE_WEB_CLIENT_ID"),
 				ClientSecret: viper.GetString("GOOGLE_CLIENT_SECRET"),
 			},
 			Apple: AppleOAuthConfig{
-				ClientID:   viper.GetString("APPLE_CLIENT_ID"),
-				TeamID:     viper.GetString("APPLE_TEAM_ID"),
-				KeyID:      viper.GetString("APPLE_KEY_ID"),
-				PrivateKey: viper.GetString("APPLE_PRIVATE_KEY"),
+				ClientID:    viper.GetString("APPLE_CLIENT_ID"),
+				WebClientID: viper.GetString("APPLE_WEB_CLIENT_ID"),
+				TeamID:      viper.GetString("APPLE_TEAM_ID"),
+				KeyID:       viper.GetString("APPLE_KEY_ID"),
+				PrivateKey:  viper.GetString("APPLE_PRIVATE_KEY"),
 			},
 			Facebook: FacebookOAuthConfig{
 				AppID:     viper.GetString("FACEBOOK_APP_ID"),

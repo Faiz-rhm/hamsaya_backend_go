@@ -84,24 +84,29 @@ func TestOAuthService_VerifyAppleToken_Success(t *testing.T) {
 	srv := newJWKSServer(t, k)
 	defer srv.Close()
 	svc := newAppleTestService(t, srv.URL)
+	svc.cfg.OAuth.Apple.WebClientID = "af.hamsaya.web.test"
 
-	tokenStr := signAppleToken(t, k, jwt.MapClaims{
-		"iss":            "https://appleid.apple.com",
-		"aud":            "af.hamsaya",
-		"sub":            "001234.abcd5678",
-		"email":          "user@example.com",
-		"email_verified": "true",
-		"exp":            time.Now().Add(5 * time.Minute).Unix(),
-		"iat":            time.Now().Unix(),
-	})
+	for _, audience := range []string{"af.hamsaya", "af.hamsaya.web.test"} {
+		t.Run(audience, func(t *testing.T) {
+			tokenStr := signAppleToken(t, k, jwt.MapClaims{
+				"iss":            "https://appleid.apple.com",
+				"aud":            audience,
+				"sub":            "001234.abcd5678",
+				"email":          "user@example.com",
+				"email_verified": "true",
+				"exp":            time.Now().Add(5 * time.Minute).Unix(),
+				"iat":            time.Now().Unix(),
+			})
 
-	info, err := svc.VerifyAppleToken(context.Background(), tokenStr)
-	require.NoError(t, err)
-	require.NotNil(t, info)
-	assert.Equal(t, "001234.abcd5678", info.ProviderUserID)
-	assert.Equal(t, "user@example.com", info.Email)
-	assert.True(t, info.EmailVerified)
-	assert.Equal(t, "apple", info.Provider)
+			info, err := svc.VerifyAppleToken(context.Background(), tokenStr)
+			require.NoError(t, err)
+			require.NotNil(t, info)
+			assert.Equal(t, "001234.abcd5678", info.ProviderUserID)
+			assert.Equal(t, "user@example.com", info.Email)
+			assert.True(t, info.EmailVerified)
+			assert.Equal(t, "apple", info.Provider)
+		})
+	}
 }
 
 func TestOAuthService_VerifyAppleToken_WrongAudience(t *testing.T) {
@@ -109,6 +114,7 @@ func TestOAuthService_VerifyAppleToken_WrongAudience(t *testing.T) {
 	srv := newJWKSServer(t, k)
 	defer srv.Close()
 	svc := newAppleTestService(t, srv.URL)
+	svc.cfg.OAuth.Apple.WebClientID = "af.hamsaya.web.test"
 
 	tokenStr := signAppleToken(t, k, jwt.MapClaims{
 		"iss": "https://appleid.apple.com",
