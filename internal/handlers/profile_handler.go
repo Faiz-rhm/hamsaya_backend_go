@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -369,6 +371,25 @@ func (h *ProfileHandler) DeleteAccount(c *gin.Context) {
 	}
 
 	uid := userID.(string)
+	var input struct {
+		Reason  string `json:"reason" validate:"max=120"`
+		Details string `json:"details" validate:"max=1000"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil && !errors.Is(err, io.EOF) {
+		utils.SendError(c, http.StatusBadRequest, "Invalid request body", utils.ErrInvalidJSON)
+		return
+	}
+	if err := h.validator.Validate(&input); err != nil {
+		utils.SendError(c, http.StatusBadRequest, err.Error(), utils.ErrValidation)
+		return
+	}
+	reason := strings.TrimSpace(input.Reason)
+	if reason == "" {
+		reason = "User initiated account deletion"
+	}
+	if details := strings.TrimSpace(input.Details); details != "" {
+		reason += "\n\n" + details
+	}
 
 	// Open a GDPR-style deletion request before soft-deleting so the
 	// admin panel's deletion-requests page surfaces every user-initiated
@@ -379,7 +400,7 @@ func (h *ProfileHandler) DeleteAccount(c *gin.Context) {
 		if _, err := h.deletionRequestService.Create(
 			c.Request.Context(),
 			uid,
-			"User initiated account deletion",
+			reason,
 			c.ClientIP(),
 		); err != nil {
 			h.logger.Warn("Failed to record deletion request",

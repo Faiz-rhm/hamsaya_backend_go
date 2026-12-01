@@ -40,6 +40,7 @@ func newProfileRouter(
 
 	r.GET("/api/v1/users/me", authed, h.GetMyProfile)
 	r.PUT("/api/v1/users/me", authed, h.UpdateProfile)
+	r.DELETE("/api/v1/users/me", authed, h.DeleteAccount)
 	r.GET("/api/v1/users/:user_id", authed, h.GetUserProfile)
 
 	// Unauthed routes for testing missing user_id
@@ -47,6 +48,33 @@ func newProfileRouter(
 	r.PUT("/api/v1/noauth/me", h.UpdateProfile)
 
 	return r
+}
+
+func TestProfileHandler_DeleteAccount(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		body   string
+		status int
+	}{
+		{"mobile request without a body", "", http.StatusOK},
+		{"web request with reason", `{"reason":"Personal reason","details":"Switching accounts"}`, http.StatusOK},
+		{"invalid JSON", "{", http.StatusBadRequest},
+		{"reason is too long", fmt.Sprintf(`{"reason":%q}`, strings.Repeat("a", 121)), http.StatusBadRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			users := &mocks.MockUserRepository{}
+			if tc.status == http.StatusOK {
+				users.On("SoftDelete", mock.Anything, profileTestUserID).Return(nil).Once()
+				users.On("RevokeAllUserSessions", mock.Anything, profileTestUserID).Return(nil).Once()
+			}
+			router := newProfileRouter(t, users, &mocks.MockPostRepository{}, &mocks.MockRelationshipsRepository{})
+			w := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodDelete, "/api/v1/users/me", strings.NewReader(tc.body))
+			router.ServeHTTP(w, req)
+			assert.Equal(t, tc.status, w.Code)
+			users.AssertExpectations(t)
+		})
+	}
 }
 
 // --- GetMyProfile ---
