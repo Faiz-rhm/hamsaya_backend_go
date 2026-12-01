@@ -261,6 +261,7 @@ type PostResponse struct {
 	IsPromoted  *bool           `json:"is_promoted,omitempty"`
 	CategoryID  *string         `json:"category_id,omitempty"` // so clients get ID for edit without parsing category.id
 	Category    *CategoryInfo   `json:"category,omitempty"`
+	CountryCode *string         `json:"country_code,omitempty"`
 	ContactNo   *string         `json:"contact_no,omitempty"`
 	IsLocation  *bool           `json:"is_location"` // when true, show item on map (SELL)
 

@@ -1220,6 +1220,7 @@ func (s *PostService) buildPostResponse(
 		response.Free = &post.Free
 		response.Sold = &post.Sold
 		response.IsPromoted = &post.IsPromoted
+		response.CountryCode = post.CountryCode
 		response.ContactNo = post.ContactNo
 		response.IsLocation = &post.IsLocation
 		response.ExpiredAt = post.ExpiredAt
@@ -1413,6 +1414,7 @@ func (s *PostService) enrichPost(ctx context.Context, post *models.Post, viewerI
 		response.Free = &post.Free
 		response.Sold = &post.Sold
 		response.IsPromoted = &post.IsPromoted
+		response.CountryCode = post.CountryCode
 		response.ContactNo = post.ContactNo
 		response.IsLocation = &post.IsLocation
 		response.ExpiredAt = post.ExpiredAt
@@ -1592,6 +1594,7 @@ func (s *PostService) enrichPostSimple(ctx context.Context, post *models.Post, v
 		response.Free = &post.Free
 		response.Sold = &post.Sold
 		response.IsPromoted = &post.IsPromoted
+		response.CountryCode = post.CountryCode
 		response.ContactNo = post.ContactNo
 		response.IsLocation = &post.IsLocation
 		response.ExpiredAt = post.ExpiredAt
@@ -2074,6 +2077,7 @@ func (s *PostService) ProcessExpiredSellPosts(ctx context.Context) (int, error) 
 // stays useful without exposing an exact home/shop pin. Client-side gating
 // is cosmetic — this is the real boundary.
 func maskPostResponseForAnon(response *models.PostResponse) {
+	response.CountryCode = nil
 	response.ContactNo = nil
 	if response.Location != nil && response.Location.Latitude != nil && response.Location.Longitude != nil {
 		lat := math.Round(*response.Location.Latitude*100) / 100

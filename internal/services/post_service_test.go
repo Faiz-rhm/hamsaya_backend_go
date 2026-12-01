@@ -249,4 +249,31 @@ func TestPostService_GetPost(t *testing.T) {
 		postRepo.AssertExpectations(t)
 		userRepo.AssertExpectations(t)
 	})
+
+	t.Run("seller phone and country code require sign-in", func(t *testing.T) {
+		postRepo := new(mocks.MockPostRepository)
+		userRepo := new(mocks.MockUserRepository)
+		svc := newTestPostService(postRepo, userRepo)
+		viewerID, ownerID := "viewer-1", "owner-1"
+		phone, countryCode := "2125550100", "+1"
+		post := testutil.CreateTestPost("sale-1", ownerID, models.PostTypeSell)
+		post.ContactNo, post.CountryCode = &phone, &countryCode
+		postRepo.On("GetByID", mock.Anything, post.ID).Return(post, nil)
+		postRepo.On("GetAttachmentsByPostID", mock.Anything, post.ID).Return(nil, nil)
+		postRepo.On("GetEngagementStatus", mock.Anything, viewerID, post.ID).Return(false, false, nil)
+		userRepo.On("GetProfileByUserID", mock.Anything, ownerID).
+			Return(testutil.CreateTestProfile("profile-1", "John", "Doe"), nil)
+
+		sale, err := svc.GetPost(context.Background(), post.ID, &viewerID)
+		if assert.NoError(t, err) && assert.NotNil(t, sale) {
+			assert.Equal(t, &phone, sale.ContactNo)
+			assert.Equal(t, &countryCode, sale.CountryCode)
+		}
+
+		publicSale, err := svc.GetPost(context.Background(), post.ID, nil)
+		if assert.NoError(t, err) && assert.NotNil(t, publicSale) {
+			assert.Nil(t, publicSale.ContactNo)
+			assert.Nil(t, publicSale.CountryCode)
+		}
+	})
 }
