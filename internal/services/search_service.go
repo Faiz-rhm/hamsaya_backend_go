@@ -453,6 +453,7 @@ func (s *SearchService) enrichDiscoverPosts(ctx context.Context, posts []*models
 			Thumbnail:   thumbnail,
 			Location:    location,
 			Price:       post.Price,
+			Currency:    post.Currency,
 			StartDate:   startDate,
 			StartTime:   startTime,
 			CreatedAt:   post.CreatedAt,

@@ -86,6 +86,7 @@ type DiscoverPost struct {
 	Location    *Location `json:"location"`
 	Distance    float64   `json:"distance"` // Distance in km from search point
 	Price       *float64  `json:"price,omitempty"`
+	Currency    *string   `json:"currency,omitempty"`
 	CreatedAt   time.Time `json:"created_at"`
 
 	// For EVENT type

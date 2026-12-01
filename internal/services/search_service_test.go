@@ -161,7 +161,7 @@ func TestSearchService_Search(t *testing.T) {
 }
 
 func TestSearchService_Discover(t *testing.T) {
-	t.Run("all filter returns posts and businesses", func(t *testing.T) {
+	t.Run("all filter returns posts, listing currencies, and businesses", func(t *testing.T) {
 		searchRepo := &mocks.MockSearchRepository{}
 		postRepo := &mocks.MockPostRepository{}
 		userRepo := new(mocks.MockUserRepository)
@@ -169,11 +169,17 @@ func TestSearchService_Discover(t *testing.T) {
 		categoryRepo := &mocks.MockCategoryRepository{}
 		relRepo := &mocks.MockRelationshipsRepository{}
 
+		usd, afn := "USD", "AFN"
+		usdPrice, afnPrice := 120.0, 84000.0
 		searchRepo.On("GetDiscoverPosts", mock.Anything, 34.5, 69.2, 10.0, (*models.PostType)(nil), 100).
-			Return([]*models.Post{{ID: "p-1", Type: models.PostTypeEvent}}, nil)
+			Return([]*models.Post{
+				{ID: "p-1", Type: models.PostTypeEvent},
+				{ID: "p-2", Type: models.PostTypeSell, Price: &usdPrice, Currency: &usd},
+				{ID: "p-3", Type: models.PostTypeSell, Price: &afnPrice, Currency: &afn},
+			}, nil)
 		searchRepo.On("GetDiscoverBusinesses", mock.Anything, 34.5, 69.2, 10.0, 100).
 			Return([]*models.BusinessProfile{{ID: "biz-1", Name: "Biz"}}, nil)
-		postRepo.On("GetAttachmentsByPostIDs", mock.Anything, []string{"p-1"}).
+		postRepo.On("GetAttachmentsByPostIDs", mock.Anything, []string{"p-1", "p-2", "p-3"}).
 			Return(map[string][]*models.Attachment{}, nil)
 		businessRepo.On("GetCategoriesByBusinessIDs", mock.Anything, []string{"biz-1"}).
 			Return(map[string][]string{}, nil)
@@ -185,8 +191,11 @@ func TestSearchService_Discover(t *testing.T) {
 		})
 
 		require.NoError(t, err)
-		assert.Equal(t, 2, resp.Total)
-		assert.Len(t, resp.Posts, 1)
+		assert.Equal(t, 4, resp.Total)
+		require.Len(t, resp.Posts, 3)
+		assert.Nil(t, resp.Posts[0].Currency)
+		assert.Equal(t, &usd, resp.Posts[1].Currency)
+		assert.Equal(t, &afn, resp.Posts[2].Currency)
 		assert.Len(t, resp.Businesses, 1)
 		searchRepo.AssertExpectations(t)
 	})
