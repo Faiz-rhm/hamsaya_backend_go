@@ -9,8 +9,10 @@ import (
 	"github.com/hamsaya/backend/internal/mocks"
 	"github.com/hamsaya/backend/internal/models"
 	"github.com/hamsaya/backend/internal/testutil"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
 
@@ -37,6 +39,49 @@ func newTestPostService(
 		"hamsaya-uploads",
 		zap.NewNop(),
 	)
+}
+
+func TestUpdatePostPickupLocation(t *testing.T) {
+	t.Setenv("DISABLE_REVERSE_GEOCODE", "1")
+	for _, tc := range []struct {
+		name                   string
+		latitude               float64
+		district, wantDistrict *string
+		wantNeighborhood       *string
+	}{
+		{"same point retains its address", 34.53, nil, stringPtr("Kabul"), stringPtr("Shahr-e Naw")},
+		{"new point clears its old address", 34.35, nil, nil, nil},
+		{"new point saves its own address", 34.35, stringPtr("Chahar Asiab"), stringPtr("Chahar Asiab"), nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			longitude := 69.17
+			postRepo := new(mocks.MockPostRepository)
+			userRepo := new(mocks.MockUserRepository)
+			svc := newTestPostService(postRepo, userRepo)
+			post := testutil.CreateTestPost("post-1", "owner-1", models.PostTypeSell)
+			post.AddressLocation = &pgtype.Point{P: pgtype.Vec2{X: longitude, Y: 34.53}, Valid: true}
+			post.District = stringPtr("Kabul")
+			post.Neighborhood = stringPtr("Shahr-e Naw")
+
+			postRepo.On("GetByID", mock.Anything, post.ID).Return(post, nil)
+			postRepo.On("Update", mock.Anything, mock.MatchedBy(func(updated *models.Post) bool {
+				return updated.AddressLocation.P == (pgtype.Vec2{X: longitude, Y: tc.latitude}) &&
+					assert.ObjectsAreEqual(tc.wantDistrict, updated.District) &&
+					assert.ObjectsAreEqual(tc.wantNeighborhood, updated.Neighborhood)
+			})).Return(nil).Once()
+			postRepo.On("GetAttachmentsByPostID", mock.Anything, post.ID).Return(nil, nil)
+			postRepo.On("GetEngagementStatus", mock.Anything, "owner-1", post.ID).Return(false, false, nil)
+			userRepo.On("GetProfileByUserID", mock.Anything, "owner-1").Return(nil, errors.New("profile missing"))
+
+			result, err := svc.UpdatePost(context.Background(), post.ID, "owner-1", &models.UpdatePostRequest{
+				Latitude: &tc.latitude, Longitude: &longitude, District: tc.district,
+			})
+			require.NoError(t, err)
+			require.NotNil(t, result.Location)
+			assert.Equal(t, tc.latitude, *result.Location.Latitude)
+			postRepo.AssertExpectations(t)
+		})
+	}
 }
 
 // ─── DeletePost ──────────────────────────────────────────────────────────────

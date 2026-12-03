@@ -247,7 +247,12 @@ func (r *postRepository) Update(ctx context.Context, post *models.Post) error {
 			start_time = $15,
 			end_date = $16,
 			end_time = $17,
-			updated_at = $18
+			address_location = ST_GeogFromText($18),
+			country = $19,
+			province = $20,
+			district = $21,
+			neighborhood = $22,
+			updated_at = $23
 		WHERE id = $1 AND deleted_at IS NULL
 	`
 
@@ -269,6 +274,11 @@ func (r *postRepository) Update(ctx context.Context, post *models.Post) error {
 		post.StartTime,
 		post.EndDate,
 		post.EndTime,
+		pointToWKT(post.AddressLocation),
+		post.Country,
+		post.Province,
+		post.District,
+		post.Neighborhood,
 		time.Now(),
 	)
 

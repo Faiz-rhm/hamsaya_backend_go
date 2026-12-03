@@ -17,6 +17,7 @@ import (
 	"github.com/hamsaya/backend/internal/repositories"
 	"github.com/hamsaya/backend/internal/utils"
 	"github.com/hamsaya/backend/pkg/bgtasks"
+	"github.com/hamsaya/backend/pkg/geocoding"
 	"github.com/hamsaya/backend/pkg/observability"
 	"github.com/hamsaya/backend/pkg/storage"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -108,6 +109,42 @@ func defaultAvatarColorForBusinessID(businessID string) string {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(businessID)) // fnv.Hash.Write is documented never to error
 	return postDefaultBusinessAvatarColors[int(h.Sum32())%len(postDefaultBusinessAvatarColors)]
+}
+
+func hasPostAddress(parts ...*string) bool {
+	for _, part := range parts {
+		if part != nil && strings.TrimSpace(*part) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *PostService) fillPostAddressFromCoordinates(ctx context.Context, post *models.Post) {
+	if hasPostAddress(post.Province, post.District, post.Neighborhood) {
+		return
+	}
+	latitude, longitude := post.AddressLocation.P.Y, post.AddressLocation.P.X
+	if post.Type == models.PostTypeSell {
+		// Match the rounded center used by the public listing map.
+		latitude = math.Round(latitude*100) / 100
+		longitude = math.Round(longitude*100) / 100
+	}
+	address, err := geocoding.ReverseGeocode(ctx, latitude, longitude)
+	if err != nil {
+		s.logger.Warn("Reverse geocode failed for post location",
+			zap.Float64("lat", latitude), zap.Float64("lng", longitude), zap.Error(err))
+		return
+	}
+	if address == nil {
+		return
+	}
+	if !hasPostAddress(post.Country) {
+		post.Country = stringPtr(address.Country)
+	}
+	post.Province = stringPtr(address.Province)
+	post.District = stringPtr(address.District)
+	post.Neighborhood = stringPtr(address.Neighborhood)
 }
 
 // CreatePost creates a new post
@@ -283,6 +320,7 @@ func (s *PostService) CreatePost(ctx context.Context, userID string, req *models
 		post.Province = req.Province
 		post.District = req.District
 		post.Neighborhood = req.Neighborhood
+		s.fillPostAddressFromCoordinates(ctx, post)
 		if req.IsLocation != nil {
 			post.IsLocation = *req.IsLocation
 		} else {
@@ -571,6 +609,9 @@ func (s *PostService) UpdatePost(ctx context.Context, postID, userID string, req
 		lat, lon = req.Location.Latitude, req.Location.Longitude
 	}
 	if lat != nil && lon != nil {
+		if previous := post.AddressLocation; previous == nil || !previous.Valid || previous.P.X != *lon || previous.P.Y != *lat {
+			post.Country, post.Province, post.District, post.Neighborhood = nil, nil, nil, nil
+		}
 		post.AddressLocation = &pgtype.Point{
 			P:     pgtype.Vec2{X: *lon, Y: *lat},
 			Valid: true,
@@ -587,6 +628,7 @@ func (s *PostService) UpdatePost(ctx context.Context, postID, userID string, req
 		if req.Neighborhood != nil {
 			post.Neighborhood = req.Neighborhood
 		}
+		s.fillPostAddressFromCoordinates(ctx, post)
 		if req.IsLocation != nil {
 			post.IsLocation = *req.IsLocation
 		} else {
