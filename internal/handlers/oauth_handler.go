@@ -117,6 +117,7 @@ func (h *OAuthHandler) GoogleOAuth(c *gin.Context) {
 
 	// Build response
 	response := &models.AuthResponse{
+		NewAccount: isNewUser,
 		User: &models.UserResponse{
 			ID:            user.ID,
 			Email:         user.Email,
@@ -213,6 +214,7 @@ func (h *OAuthHandler) FacebookOAuth(c *gin.Context) {
 
 	// Build response
 	response := &models.AuthResponse{
+		NewAccount: isNewUser,
 		User: &models.UserResponse{
 			ID:            user.ID,
 			Email:         user.Email,
@@ -320,6 +322,7 @@ func (h *OAuthHandler) AppleOAuth(c *gin.Context) {
 
 	// Build response
 	response := &models.AuthResponse{
+		NewAccount: isNewUser,
 		User: &models.UserResponse{
 			ID:            user.ID,
 			Email:         user.Email,

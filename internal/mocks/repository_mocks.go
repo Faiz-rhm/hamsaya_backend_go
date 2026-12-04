@@ -238,6 +238,11 @@ type MockPostRepository struct {
 	mock.Mock
 }
 
+func (m *MockPostRepository) CanViewAudience(ctx context.Context, postID string, viewerID string) (bool, error) {
+	args := m.Called(ctx, postID, viewerID)
+	return args.Bool(0), args.Error(1)
+}
+
 func (m *MockPostRepository) GetByID(ctx context.Context, postID string) (*models.Post, error) {
 	args := m.Called(ctx, postID)
 	if args.Get(0) == nil {
@@ -1998,6 +2003,11 @@ func (m *MockMessageRepository) MarkAsRead(ctx context.Context, messageID string
 func (m *MockMessageRepository) MarkConversationAsRead(ctx context.Context, conversationID, userID string) error {
 	args := m.Called(ctx, conversationID, userID)
 	return args.Error(0)
+}
+
+func (m *MockMessageRepository) GetInboxUnreadCount(ctx context.Context, userID string) (int, error) {
+	args := m.Called(ctx, userID)
+	return args.Int(0), args.Error(1)
 }
 
 func (m *MockMessageRepository) GetUnreadCount(ctx context.Context, conversationID, userID string) (int, error) {

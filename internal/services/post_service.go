@@ -465,9 +465,11 @@ func (s *PostService) CreatePost(ctx context.Context, userID string, req *models
 	// Dispatched through bgtasks so the work is awaited on graceful shutdown
 	// instead of leaking when the request context is cancelled.
 	businessID := req.BusinessID
-	bgtasks.Submit(func(taskCtx context.Context) {
-		s.notifyFollowersOfNewPost(taskCtx, postID, userID, businessID)
-	})
+	if post.Visibility != models.VisibilityFriends && post.Visibility != models.VisibilityPrivate {
+		bgtasks.Submit(func(taskCtx context.Context) {
+			s.notifyFollowersOfNewPost(taskCtx, postID, userID, businessID)
+		})
+	}
 
 	// Fan out post to followers' feeds (skipped for celebrity authors with >10K followers).
 	// SELL posts are explicitly excluded from fan-out: they are commerce, not
@@ -483,6 +485,20 @@ func (s *PostService) CreatePost(ctx context.Context, userID string, req *models
 	return s.GetPost(ctx, postID, &userID)
 }
 
+func (s *PostService) canViewAudience(ctx context.Context, post *models.Post, viewerID *string) bool {
+	if post.Visibility == "" || post.Visibility == models.VisibilityPublic || post.Visibility == models.VisibilityViewOnly {
+		return true
+	}
+	if viewerID == nil || *viewerID == "" {
+		return false
+	}
+	if post.UserID != nil && *post.UserID == *viewerID {
+		return true
+	}
+	allowed, err := s.postRepo.CanViewAudience(ctx, post.ID, *viewerID)
+	return err == nil && allowed
+}
+
 // GetPost gets a post by ID with full details
 func (s *PostService) GetPost(ctx context.Context, postID string, viewerID *string) (*models.PostResponse, error) {
 	// Get post
@@ -492,7 +508,9 @@ func (s *PostService) GetPost(ctx context.Context, postID string, viewerID *stri
 		return nil, utils.NewNotFoundError("Post not found", err)
 	}
 
-	// Enrich post
+	if !s.canViewAudience(ctx, post, viewerID) {
+		return nil, utils.NewNotFoundError("Post not found", nil)
+	}
 	return s.enrichPost(ctx, post, viewerID)
 }
 
@@ -850,6 +868,10 @@ func (s *PostService) SharePost(ctx context.Context, userID, originalPostID stri
 		return nil, utils.NewNotFoundError("Original post not found", err)
 	}
 
+	if originalPost.Visibility == models.VisibilityFriends || originalPost.Visibility == models.VisibilityPrivate {
+		return nil, utils.NewForbiddenError("Neighborhood posts cannot be reposted", nil)
+	}
+
 	// Create share record
 	shareID := uuid.New().String()
 	share := &models.PostShare{
@@ -1153,7 +1175,7 @@ func (s *PostService) enrichPostsBatch(ctx context.Context, posts []*models.Post
 		// OriginalPost (share) — keep per-post fetch since depth=1 and feed shares
 		// are sparse. Hot path optimization left for a follow-up.
 		if post.OriginalPostID != nil && *post.OriginalPostID != "" {
-			if originalPost, oerr := s.postRepo.GetByID(ctx, *post.OriginalPostID); oerr == nil {
+			if originalPost, oerr := s.postRepo.GetByID(ctx, *post.OriginalPostID); oerr == nil && s.canViewAudience(ctx, originalPost, viewerID) {
 				if enrichedOriginal, eerr := s.enrichPostSimple(ctx, originalPost, viewerID); eerr == nil {
 					response.OriginalPost = enrichedOriginal
 				}
@@ -1524,7 +1546,7 @@ func (s *PostService) enrichPost(ctx context.Context, post *models.Post, viewerI
 	// Get original post if this is a share (only 1 level deep to prevent infinite recursion)
 	if post.OriginalPostID != nil && *post.OriginalPostID != "" {
 		originalPost, err := s.postRepo.GetByID(ctx, *post.OriginalPostID)
-		if err == nil {
+		if err == nil && s.canViewAudience(ctx, originalPost, viewerID) {
 			// Enrich the original post, but pass nil for depth to avoid nested original posts
 			enrichedOriginal, err := s.enrichPostSimple(ctx, originalPost, viewerID)
 			if err == nil {

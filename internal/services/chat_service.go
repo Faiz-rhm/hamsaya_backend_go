@@ -139,6 +139,14 @@ func (s *ChatService) SendMessage(ctx context.Context, senderID string, req *mod
 	return s.enrichMessage(ctx, message, senderID)
 }
 
+func (s *ChatService) GetInboxUnreadCount(ctx context.Context, userID string) (int, error) {
+	count, err := s.messageRepo.GetInboxUnreadCount(ctx, userID)
+	if err != nil {
+		return 0, utils.NewInternalError("Failed to get inbox unread count", err)
+	}
+	return count, nil
+}
+
 // GetConversations retrieves all conversations for a user. businessID nil =
 // personal chats only; non-nil = chats scoped to that business.
 func (s *ChatService) GetConversations(ctx context.Context, userID string, limit, offset int, businessID *string) ([]*models.ConversationResponse, error) {
@@ -755,6 +763,9 @@ func (s *ChatService) notifyMessageSent(message *models.Message, recipientID str
 		// "Hamsaya Bakery" rather than "John Doe" in their notification.
 		if s.businessRepo != nil {
 			biz, berr := s.businessRepo.GetByID(ctx, *convo.BusinessID)
+			if berr == nil && biz != nil && biz.UserID == recipientID {
+				data["business_inbox"] = true
+			}
 			if berr == nil && biz != nil && biz.UserID == message.SenderID {
 				if biz.Name != "" {
 					senderName = biz.Name

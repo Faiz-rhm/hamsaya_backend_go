@@ -538,8 +538,14 @@ func (r *businessRepository) List(ctx context.Context, filter *models.BusinessLi
 	}
 
 	if filter.Search != nil && *filter.Search != "" {
-		conditions = append(conditions, fmt.Sprintf(`(bp.name ILIKE $%d ESCAPE '\' OR bp.description ILIKE $%d ESCAPE '\')`, argCount, argCount))
-		args = append(args, "%"+EscapeLike(*filter.Search)+"%")
+		if usesArabicScript(*filter.Search) {
+			conditions = append(conditions, fmt.Sprintf(`normalize_local_search(coalesce(bp.name, '') || ' ' || coalesce(bp.description, '') || ' ' || coalesce(bp.address, ''))
+				LIKE ('%%' || NULLIF(normalize_local_search($%d), '') || '%%') ESCAPE '\'`, argCount))
+			args = append(args, EscapeLike(*filter.Search))
+		} else {
+			conditions = append(conditions, fmt.Sprintf(`(bp.name ILIKE $%d ESCAPE '\' OR bp.description ILIKE $%d ESCAPE '\')`, argCount, argCount))
+			args = append(args, "%"+EscapeLike(*filter.Search)+"%")
+		}
 		argCount++
 	}
 

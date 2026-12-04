@@ -322,3 +322,21 @@ func TestPostService_GetPost(t *testing.T) {
 		}
 	})
 }
+
+func TestRestrictedPostAudienceRejectsGuestsAndUnauthorizedViewers(t *testing.T) {
+	ctx := context.Background()
+	post := testutil.CreateTestPost("restricted", "owner", models.PostTypeFeed)
+	post.Visibility = models.VisibilityPrivate
+	repo := new(mocks.MockPostRepository)
+	repo.On("GetByID", mock.Anything, post.ID).Return(post, nil)
+	repo.On("CanViewAudience", mock.Anything, post.ID, "outsider").Return(false, nil).Once()
+	svc := newTestPostService(repo, new(mocks.MockUserRepository))
+
+	result, err := svc.GetPost(ctx, post.ID, nil)
+	require.Error(t, err)
+	require.Nil(t, result)
+	result, err = svc.GetPost(ctx, post.ID, stringPtr("outsider"))
+	require.Error(t, err)
+	require.Nil(t, result)
+	repo.AssertExpectations(t)
+}

@@ -625,6 +625,9 @@ func main() {
 		}
 
 		// Post routes
+		postAudience := middleware.RequirePostAudience(db, "post_id")
+		commentAudience := middleware.RequirePostAudience(db, "comment_id")
+		pollAudience := middleware.RequirePostAudience(db, "poll_id")
 		posts := v1.Group("/posts")
 		{
 			// Feed + detail reads are public (guest browsing); engagement fields
@@ -636,9 +639,9 @@ func main() {
 			posts.GET("/daily-limits", authMiddleware.RequireAuth(), dailyLimitHandler.GetMyDailyLimits)
 			posts.GET("/:post_id", authMiddleware.OptionalAuth(), publicReadRL, postHandler.GetPost)
 			// Users who liked a post (for the "liked by" sheet).
-			posts.GET("/:post_id/likes", authMiddleware.RequireAuth(), postHandler.GetPostLikes)
+			posts.GET("/:post_id/likes", authMiddleware.RequireAuth(), postAudience, postHandler.GetPostLikes)
 			// Record a unique post view (feeds the total-views count).
-			posts.POST("/:post_id/view", authMiddleware.RequireAuth(), postHandler.RecordPostView)
+			posts.POST("/:post_id/view", authMiddleware.RequireAuth(), postAudience, postHandler.RecordPostView)
 
 			// Protected routes (require verified email)
 			posts.POST("", verifiedAuth, rateLimiter.LimitPostsCreate(), postHandler.CreatePost)
@@ -647,51 +650,51 @@ func main() {
 			posts.DELETE("/:post_id", verifiedAuth, postHandler.DeletePost)
 
 			// Post interactions (require verified email)
-			posts.POST("/:post_id/like", verifiedAuth, postHandler.LikePost)
+			posts.POST("/:post_id/like", verifiedAuth, postAudience, postHandler.LikePost)
 			posts.DELETE("/:post_id/like", verifiedAuth, postHandler.UnlikePost)
-			posts.POST("/:post_id/bookmark", verifiedAuth, postHandler.BookmarkPost)
+			posts.POST("/:post_id/bookmark", verifiedAuth, postAudience, postHandler.BookmarkPost)
 			posts.DELETE("/:post_id/bookmark", verifiedAuth, postHandler.UnbookmarkPost)
-			posts.POST("/:post_id/share", verifiedAuth, postHandler.SharePost)
+			posts.POST("/:post_id/share", verifiedAuth, postAudience, postHandler.SharePost)
 			posts.POST("/:post_id/resell", verifiedAuth, postHandler.ResellPost)
-			posts.POST("/:post_id/report", verifiedAuth, rateLimiter.LimitReports(), reportHandler.ReportPost)
+			posts.POST("/:post_id/report", verifiedAuth, rateLimiter.LimitReports(), postAudience, reportHandler.ReportPost)
 
 			// Comment routes
-			posts.GET("/:post_id/comments", authMiddleware.OptionalAuth(), publicReadRL, commentHandler.GetPostComments)
-			posts.POST("/:post_id/comments", verifiedAuth, commentHandler.CreateComment)
+			posts.GET("/:post_id/comments", authMiddleware.OptionalAuth(), publicReadRL, postAudience, commentHandler.GetPostComments)
+			posts.POST("/:post_id/comments", verifiedAuth, postAudience, commentHandler.CreateComment)
 
 			// Poll routes
-			posts.GET("/:post_id/polls", authMiddleware.OptionalAuth(), publicReadRL, pollHandler.GetPostPoll)
-			posts.POST("/:post_id/polls", verifiedAuth, pollHandler.CreatePoll)
+			posts.GET("/:post_id/polls", authMiddleware.OptionalAuth(), publicReadRL, postAudience, pollHandler.GetPostPoll)
+			posts.POST("/:post_id/polls", verifiedAuth, postAudience, pollHandler.CreatePoll)
 		}
 
 		// Comment routes
 		comments := v1.Group("/comments")
 		{
-			comments.GET("/:comment_id", authMiddleware.RequireAuth(), commentHandler.GetComment)
+			comments.GET("/:comment_id", authMiddleware.RequireAuth(), commentAudience, commentHandler.GetComment)
 			comments.PUT("/:comment_id", verifiedAuth, commentHandler.UpdateComment)
 			comments.DELETE("/:comment_id", verifiedAuth, commentHandler.DeleteComment)
-			comments.GET("/:comment_id/replies", authMiddleware.RequireAuth(), commentHandler.GetCommentReplies)
-			comments.POST("/:comment_id/like", verifiedAuth, commentHandler.LikeComment)
+			comments.GET("/:comment_id/replies", authMiddleware.RequireAuth(), commentAudience, commentHandler.GetCommentReplies)
+			comments.POST("/:comment_id/like", verifiedAuth, commentAudience, commentHandler.LikeComment)
 			comments.DELETE("/:comment_id/like", verifiedAuth, commentHandler.UnlikeComment)
-			comments.POST("/:comment_id/report", verifiedAuth, rateLimiter.LimitReports(), reportHandler.ReportComment)
+			comments.POST("/:comment_id/report", verifiedAuth, rateLimiter.LimitReports(), commentAudience, reportHandler.ReportComment)
 		}
 
 		// Poll routes
 		polls := v1.Group("/polls")
 		{
-			polls.GET("/:poll_id", authMiddleware.RequireAuth(), pollHandler.GetPoll)
-			polls.POST("/:poll_id/vote", verifiedAuth, pollHandler.VotePoll)
-			polls.DELETE("/:poll_id/vote", verifiedAuth, pollHandler.DeleteVote)
+			polls.GET("/:poll_id", authMiddleware.RequireAuth(), pollAudience, pollHandler.GetPoll)
+			polls.POST("/:poll_id/vote", verifiedAuth, pollAudience, pollHandler.VotePoll)
+			polls.DELETE("/:poll_id/vote", verifiedAuth, pollAudience, pollHandler.DeleteVote)
 		}
 
 		// Event routes
 		events := v1.Group("/events")
 		{
-			events.GET("/:post_id/interest", authMiddleware.RequireAuth(), eventHandler.GetEventInterestStatus)
-			events.POST("/:post_id/interest", verifiedAuth, eventHandler.SetEventInterest)
-			events.DELETE("/:post_id/interest", verifiedAuth, eventHandler.RemoveEventInterest)
-			events.GET("/:post_id/interested", authMiddleware.RequireAuth(), eventHandler.GetInterestedUsers)
-			events.GET("/:post_id/going", authMiddleware.RequireAuth(), eventHandler.GetGoingUsers)
+			events.GET("/:post_id/interest", authMiddleware.RequireAuth(), postAudience, eventHandler.GetEventInterestStatus)
+			events.POST("/:post_id/interest", verifiedAuth, postAudience, eventHandler.SetEventInterest)
+			events.DELETE("/:post_id/interest", verifiedAuth, postAudience, eventHandler.RemoveEventInterest)
+			events.GET("/:post_id/interested", authMiddleware.RequireAuth(), postAudience, eventHandler.GetInterestedUsers)
+			events.GET("/:post_id/going", authMiddleware.RequireAuth(), postAudience, eventHandler.GetGoingUsers)
 		}
 
 		// Business routes
@@ -760,6 +763,7 @@ func main() {
 			// HTTP endpoints — write operations still require verified email
 			chat.POST("/messages", verifiedAuth, rateLimiter.LimitChatSend(), chatHandler.SendMessage)
 			chat.GET("/conversations", authMiddleware.RequireAuth(), chatHandler.GetConversations)
+			chat.GET("/unread-count", authMiddleware.RequireAuth(), chatHandler.GetInboxUnreadCount)
 			chat.GET("/conversations/:conversation_id/messages", authMiddleware.RequireAuth(), chatHandler.GetMessages)
 			chat.POST("/conversations/:conversation_id/read", authMiddleware.RequireAuth(), chatHandler.MarkConversationAsRead)
 			chat.PUT("/messages/:message_id", verifiedAuth, chatHandler.EditMessage)

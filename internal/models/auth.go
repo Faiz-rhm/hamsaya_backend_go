@@ -145,6 +145,7 @@ type ProfileResponse struct {
 
 // AuthResponse represents the response after successful authentication
 type AuthResponse struct {
+	NewAccount     bool              `json:"new_account,omitempty"`
 	User           *UserResponse `json:"user,omitempty"`
 	Profile        *ProfileResponse `json:"profile,omitempty"`
 	Tokens         *TokenPair    `json:"tokens,omitempty"`

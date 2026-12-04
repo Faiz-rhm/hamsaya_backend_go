@@ -501,8 +501,12 @@ func (s *AuthService) Login(ctx context.Context, req *models.LoginRequest) (*mod
 		// Verification email is sent on demand via POST /auth/send-verification-email
 		// after the mobile client completes onboarding and opens the verify screen.
 
-		// Return auth response for newly created user
-		return s.generateAuthResponse(ctx, user, models.AAL1, req.DeviceInfo, req.IPAddress, req.UserAgent)
+		// Return auth response for newly created user.
+		response, err := s.generateAuthResponse(ctx, user, models.AAL1, req.DeviceInfo, req.IPAddress, req.UserAgent)
+		if err == nil {
+			response.NewAccount = true
+		}
+		return response, err
 		}
 	}
 

@@ -50,7 +50,12 @@ jobs:
           cache: true
 
       - name: Install system dependencies
-        run: sudo apt-get update && sudo apt-get install -y libwebp-dev
+        run: sudo apt-get update && sudo apt-get install -y libwebp-dev postgresql-client
+
+      - name: Verify PostGIS audience and search migrations
+        run: psql --single-transaction -v ON_ERROR_STOP=1 -h localhost -U postgres -d hamsaya_test -f migrations/tests/audience_and_search.sql
+        env:
+          PGPASSWORD: postgres
 
       - name: Run tests
         run: go test -v -race -timeout=5m ./...

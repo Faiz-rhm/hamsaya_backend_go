@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/hamsaya/backend/internal/models"
 	"github.com/hamsaya/backend/pkg/database"
@@ -28,6 +30,10 @@ func NewSearchRepository(db *database.DB) SearchRepository {
 	return &searchRepository{db: db}
 }
 
+func usesArabicScript(query string) bool {
+	return strings.ContainsFunc(query, func(r rune) bool { return unicode.In(r, unicode.Arabic) })
+}
+
 // SearchPosts searches for posts using full-text search
 func (r *searchRepository) SearchPosts(ctx context.Context, filter *models.SearchFilter) ([]*models.Post, error) {
 	args := []interface{}{}
@@ -42,12 +48,11 @@ func (r *searchRepository) SearchPosts(ctx context.Context, filter *models.Searc
 			p.title, p.description, p.type, p.status, p.visibility,
 			p.currency, p.price, p.discount, p.free, p.sold, p.is_promoted, p.country_code, p.contact_no, p.is_location,
 			p.start_date, p.start_time, p.end_date, p.end_time, p.event_state, p.interested_count, p.going_count, p.expired_at,
-			p.address_location, p.user_location,
+			ST_X(p.address_location::geometry), ST_Y(p.address_location::geometry),
+			ST_X(p.user_location::geometry), ST_Y(p.user_location::geometry),
 			p.country, p.province, p.district, p.neighborhood,
 			p.total_comments, p.total_likes, p.total_shares,
-			p.created_at, p.updated_at, p.deleted_at,
-			ST_Y(p.address_location::geometry) as latitude,
-			ST_X(p.address_location::geometry) as longitude
+			p.created_at, p.updated_at, p.deleted_at
 	`
 
 	// Add distance calculation if location provided (add location args first)
@@ -72,7 +77,11 @@ func (r *searchRepository) SearchPosts(ctx context.Context, filter *models.Searc
 	// Full-text search using tsvector/tsquery (GIN indexed) for performance at scale.
 	// Falls back to ILIKE for short queries where full-text may be too strict.
 	if filter.Query != "" {
-		if len(filter.Query) >= 3 {
+		if usesArabicScript(filter.Query) {
+			query += fmt.Sprintf(` AND normalize_local_search(coalesce(p.title, '') || ' ' || coalesce(p.description, ''))
+				LIKE ('%%' || NULLIF(normalize_local_search($%d), '') || '%%') ESCAPE '\'`, argCount)
+			args = append(args, EscapeLike(filter.Query))
+		} else if utf8.RuneCountInString(filter.Query) >= 3 {
 			// Use PostgreSQL full-text search with tsquery
 			query += fmt.Sprintf(`
 				AND p.search_vector @@ plainto_tsquery('english', $%d)
@@ -103,6 +112,14 @@ func (r *searchRepository) SearchPosts(ctx context.Context, filter *models.Searc
 		argCount += 3
 	}
 
+	if filter.UserID != nil && *filter.UserID != "" {
+		query += fmt.Sprintf(" AND can_view_post_audience(p.visibility, p.user_id, $%d::uuid)", argCount)
+		args = append(args, *filter.UserID)
+		argCount++
+	} else {
+		query += " AND can_view_post_audience(p.visibility, p.user_id, NULL)"
+	}
+
 	// Order by relevance and recency
 	if hasLocation {
 		query += ` ORDER BY distance ASC, p.created_at DESC`
@@ -123,7 +140,7 @@ func (r *searchRepository) SearchPosts(ctx context.Context, filter *models.Searc
 	var posts []*models.Post
 	for rows.Next() {
 		post := &models.Post{}
-		var lat, lng *float64
+		var addressLng, addressLat, userLng, userLat *float64
 		var distance *float64
 
 		scanArgs := []interface{}{
@@ -154,8 +171,7 @@ func (r *searchRepository) SearchPosts(ctx context.Context, filter *models.Searc
 			&post.InterestedCount,
 			&post.GoingCount,
 			&post.ExpiredAt,
-			&post.AddressLocation,
-			&post.UserLocation,
+			&addressLng, &addressLat, &userLng, &userLat,
 			&post.Country,
 			&post.Province,
 			&post.District,
@@ -166,8 +182,6 @@ func (r *searchRepository) SearchPosts(ctx context.Context, filter *models.Searc
 			&post.CreatedAt,
 			&post.UpdatedAt,
 			&post.DeletedAt,
-			&lat,
-			&lng,
 		}
 
 		if filter.Latitude != nil && filter.Longitude != nil {
@@ -178,6 +192,7 @@ func (r *searchRepository) SearchPosts(ctx context.Context, filter *models.Searc
 			return nil, fmt.Errorf("failed to scan post: %w", err)
 		}
 
+		scanPostLocations(addressLng, addressLat, userLng, userLat, post)
 		posts = append(posts, post)
 	}
 
@@ -347,7 +362,11 @@ func (r *searchRepository) SearchBusinesses(ctx context.Context, filter *models.
 
 	// Full-text search using tsvector/tsquery (GIN indexed) for performance at scale.
 	if filter.Query != "" {
-		if len(filter.Query) >= 3 {
+		if usesArabicScript(filter.Query) {
+			query += fmt.Sprintf(` AND normalize_local_search(coalesce(bp.name, '') || ' ' || coalesce(bp.description, '') || ' ' || coalesce(bp.address, ''))
+				LIKE ('%%' || NULLIF(normalize_local_search($%d), '') || '%%') ESCAPE '\'`, argCount)
+			args = append(args, EscapeLike(filter.Query))
+		} else if utf8.RuneCountInString(filter.Query) >= 3 {
 			query += fmt.Sprintf(`
 				AND bp.search_vector @@ plainto_tsquery('english', $%d)
 			`, argCount)
@@ -475,6 +494,7 @@ func (r *searchRepository) GetDiscoverPosts(ctx context.Context, lat, lng, radiu
 		WHERE p.deleted_at IS NULL
 			AND p.status = true
 			AND p.type IN ('EVENT', 'SELL')
+			AND can_view_post_audience(p.visibility, p.user_id, NULL)
 			AND (p.type != 'SELL' OR p.sold = false)
 			AND p.address_location IS NOT NULL
 			AND ST_DWithin(

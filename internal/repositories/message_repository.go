@@ -33,6 +33,7 @@ type MessageRepository interface {
 	// the user has individually delete-for-me'd so the badge matches their
 	// thread view.
 	GetUnreadCount(ctx context.Context, conversationID, userID string) (int, error)
+	GetInboxUnreadCount(ctx context.Context, userID string) (int, error)
 
 	// Get last message in conversation. viewerID excludes per-user-deleted
 	// rows so the conversation list preview reflects what the viewer sees.
@@ -296,6 +297,22 @@ func (r *messageRepository) GetUnreadCount(ctx context.Context, conversationID, 
 	}
 
 	return count, nil
+}
+
+// GetInboxUnreadCount uses the personal inbox scope and ignores sent or deleted messages.
+func (r *messageRepository) GetInboxUnreadCount(ctx context.Context, userID string) (int, error) {
+	var count int
+	err := r.db.Pool.QueryRow(ctx, `
+		SELECT COUNT(*)
+		FROM messages m
+		JOIN conversations c ON c.id = m.conversation_id
+		LEFT JOIN business_profiles bp ON bp.id = c.business_id
+		WHERE (c.participant1_id = $1 OR c.participant2_id = $1)
+		  AND (c.business_id IS NULL OR bp.user_id <> $1)
+		  AND m.sender_id <> $1 AND m.read_at IS NULL AND m.deleted_at IS NULL
+		  AND NOT ($1::uuid = ANY(m.deleted_for_user_ids))
+	`, userID).Scan(&count)
+	return count, err
 }
 
 // GetLastMessage retrieves the last message in a conversation that the

@@ -192,6 +192,21 @@ func (h *ChatHandler) SendMessage(c *gin.Context) {
 	utils.SendSuccess(c, http.StatusCreated, "Message sent successfully", message)
 }
 
+// GetInboxUnreadCount handles GET /api/v1/chat/unread-count.
+func (h *ChatHandler) GetInboxUnreadCount(c *gin.Context) {
+	userID := c.GetString("user_id")
+	if userID == "" {
+		utils.SendError(c, http.StatusUnauthorized, "User not authenticated", utils.ErrUnauthorized)
+		return
+	}
+	count, err := h.chatService.GetInboxUnreadCount(c.Request.Context(), userID)
+	if err != nil {
+		h.handleError(c, err)
+		return
+	}
+	utils.SendSuccess(c, http.StatusOK, "Inbox unread count", gin.H{"count": count})
+}
+
 // GetConversations handles GET /api/v1/chat/conversations
 func (h *ChatHandler) GetConversations(c *gin.Context) {
 	// Get authenticated user ID

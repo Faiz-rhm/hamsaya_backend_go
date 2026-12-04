@@ -73,7 +73,7 @@ func discoverCacheKey(req *models.DiscoverRequest) string {
 	if req.Type != nil {
 		pt = string(*req.Type)
 	}
-	return fmt.Sprintf("d:%s:%s:%.3f:%.3f:%.0f:%d",
+	return fmt.Sprintf("d2:%s:%s:%.3f:%.3f:%.0f:%d",
 		req.Filter, pt, bucket(req.Latitude), bucket(req.Longitude), req.RadiusKm, req.Limit)
 }
 
@@ -162,15 +162,39 @@ func (s *SearchService) Discover(ctx context.Context, userID *string, req *model
 	}
 	req.Limit = limit
 
-	// Cache lookup — discover response is intentionally viewer-agnostic
-	// (no liked-by-me / following fields in the markers), so all viewers
-	// in the same geographic bucket share a single cache entry. Massive
-	// hit rate on the Discover tab cold-open and radius-slider drag.
+	// Guests see less precise pins, so they must never share the signed-in cache.
+	anonymous := userID == nil || *userID == ""
 	cacheKey := discoverCacheKey(req)
+	if anonymous {
+		cacheKey += ":guest"
+	}
 	if s.cache != nil {
 		var cached models.DiscoverResponse
 		if hit, _ := s.cache.Get(ctx, cacheKey, &cached); hit {
-			return &cached, nil
+			// Posts can become restricted after the map was cached.
+			ids := make([]string, 0, len(cached.Posts))
+			for _, post := range cached.Posts {
+				ids = append(ids, post.ID)
+			}
+			if len(ids) == 0 {
+				return &cached, nil
+			}
+			posts, err := s.postRepo.GetPostsByIDs(ctx, ids)
+			if err == nil {
+				allowed := make(map[string]bool, len(posts))
+				for _, post := range posts {
+					allowed[post.ID] = post.Visibility == "" || post.Visibility == models.VisibilityPublic || post.Visibility == models.VisibilityViewOnly
+				}
+				visible := cached.Posts[:0]
+				for _, post := range cached.Posts {
+					if allowed[post.ID] {
+						visible = append(visible, post)
+					}
+				}
+				cached.Posts = visible
+				return &cached, nil
+			}
+			// If validation failed, make a fresh query before returning any posts.
 		}
 	}
 
@@ -200,7 +224,7 @@ func (s *SearchService) Discover(ctx context.Context, userID *string, req *model
 		if err != nil {
 			s.logger.Error("Failed to get discover posts", zap.Error(err))
 		} else {
-			response.Posts = s.enrichDiscoverPosts(ctx, posts, userID == nil || *userID == "")
+			response.Posts = s.enrichDiscoverPosts(ctx, posts, anonymous)
 		}
 	}
 

@@ -18,6 +18,7 @@ type PostRepository interface {
 	// Post CRUD
 	Create(ctx context.Context, post *models.Post) error
 	GetByID(ctx context.Context, postID string) (*models.Post, error)
+	CanViewAudience(ctx context.Context, postID string, viewerID string) (bool, error)
 	// GetByClientToken returns an existing post created with the given
 	// idempotency token for the user, or (nil, nil) if none. Backs the
 	// idempotent create path for the mobile durable upload queue.
@@ -179,6 +180,16 @@ func (r *postRepository) GetByClientToken(ctx context.Context, userID, clientTok
 		return nil, err
 	}
 	return r.GetByID(ctx, postID)
+}
+
+// CanViewAudience checks current access to a restricted post.
+func (r *postRepository) CanViewAudience(ctx context.Context, postID string, viewerID string) (bool, error) {
+	var allowed bool
+	err := r.db.Pool.QueryRow(ctx, `
+		SELECT can_view_post_audience(visibility, user_id, $2::uuid)
+		FROM posts WHERE id = $1 AND deleted_at IS NULL
+	`, postID, viewerID).Scan(&allowed)
+	return allowed, err
 }
 
 // GetByID gets a post by ID
@@ -638,6 +649,7 @@ func (r *postRepository) GetUserBookmarks(ctx context.Context, userID string, li
 		FROM posts p
 		INNER JOIN post_bookmarks pb ON p.id = pb.post_id
 		WHERE pb.user_id = $1 AND p.deleted_at IS NULL
+		  AND can_view_post_audience(p.visibility, p.user_id, $1)
 		ORDER BY pb.created_at DESC
 		LIMIT $2 OFFSET $3
 	`
@@ -660,6 +672,7 @@ func (r *postRepository) GetUserEventPosts(ctx context.Context, userID string, e
 		FROM posts p
 		INNER JOIN event_interests ei ON p.id = ei.post_id
 		WHERE ei.user_id = $1 AND ei.event_state = $2 AND p.deleted_at IS NULL AND p.type = $3
+		  AND can_view_post_audience(p.visibility, p.user_id, $1)
 		ORDER BY ei.updated_at DESC
 		LIMIT $4 OFFSET $5
 	`
@@ -769,6 +782,7 @@ func (r *postRepository) GetFeed(ctx context.Context, filter *models.FeedFilter)
 	// Bidirectional block filter — hide authors the viewer blocked AND any
 	// author who blocked the viewer. Apple UGC compliance.
 	if filter.ViewerID != "" {
+		fmt.Fprintf(&queryBuilder, " AND can_view_post_audience(visibility, user_id, $%d::uuid)", argCount)
 		fmt.Fprintf(&queryBuilder, ` AND user_id NOT IN (
 			SELECT blocked_id FROM user_blocks WHERE blocker_id = $%d
 			UNION
@@ -790,6 +804,7 @@ func (r *postRepository) GetFeed(ctx context.Context, filter *models.FeedFilter)
 		args = append(args, filter.ViewerID)
 		argCount++
 	} else {
+		queryBuilder.WriteString(" AND can_view_post_audience(visibility, user_id, NULL)")
 		// Anonymous / public feed: hide all shadowbanned authors.
 		queryBuilder.WriteString(` AND NOT EXISTS (
 			SELECT 1 FROM users u
@@ -954,6 +969,7 @@ func (r *postRepository) CountFeed(ctx context.Context, filter *models.FeedFilte
 	// Bidirectional block filter — hide authors the viewer blocked AND any
 	// author who blocked the viewer. Apple UGC compliance.
 	if filter.ViewerID != "" {
+		fmt.Fprintf(&queryBuilder, " AND can_view_post_audience(visibility, user_id, $%d::uuid)", argCount)
 		fmt.Fprintf(&queryBuilder, ` AND user_id NOT IN (
 			SELECT blocked_id FROM user_blocks WHERE blocker_id = $%d
 			UNION
@@ -975,6 +991,7 @@ func (r *postRepository) CountFeed(ctx context.Context, filter *models.FeedFilte
 		args = append(args, filter.ViewerID)
 		argCount++
 	} else {
+		queryBuilder.WriteString(" AND can_view_post_audience(visibility, user_id, NULL)")
 		// Anonymous / public feed: hide all shadowbanned authors.
 		queryBuilder.WriteString(` AND NOT EXISTS (
 			SELECT 1 FROM users u
