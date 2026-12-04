@@ -343,6 +343,16 @@ func (r *reportRepository) CreateUserReport(ctx context.Context, report *models.
 	report.ID = uuid.New().String()
 	report.CreatedAt = time.Now()
 	report.UpdatedAt = time.Now()
+	if report.MessageID != nil {
+		_, err := r.db.Pool.Exec(ctx, `
+			INSERT INTO user_reports
+				(id, reported_user, reported_by_id, reason, description, created_at, updated_at, message_id)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+			ON CONFLICT (reported_by_id, message_id) WHERE message_id IS NOT NULL DO NOTHING`,
+			report.ID, report.ReportedUser, report.ReportedByID, report.Reason, report.Description,
+			report.CreatedAt, report.UpdatedAt, report.MessageID)
+		return err
+	}
 
 	r.logger.Infow("Creating user report",
 		"report_id", report.ID,

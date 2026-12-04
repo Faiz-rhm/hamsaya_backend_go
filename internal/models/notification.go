@@ -43,9 +43,10 @@ const (
 	NotificationTypeAccountUnsuspended NotificationType = "ACCOUNT_UNSUSPENDED"
 
 	// Sales / shopping
-	NotificationTypeSellInterested NotificationType = "SELL_INTERESTED" // someone bookmarked your sell
-	NotificationTypeSellSold       NotificationType = "SELL_SOLD"       // seller marked as sold (for bookmarkers)
-	NotificationTypeSellExpiring   NotificationType = "SELL_EXPIRING"   // owner nudge ~48h before a listing expires
+	NotificationTypeSellInterested   NotificationType = "SELL_INTERESTED" // someone bookmarked your sell
+	NotificationTypeSellSold         NotificationType = "SELL_SOLD"       // seller marked as sold (for bookmarkers)
+	NotificationTypeSellExpiring     NotificationType = "SELL_EXPIRING"   // owner nudge ~48h before a listing expires
+	NotificationTypeSavedSearchMatch NotificationType = "SAVED_SEARCH_MATCH"
 
 	// Moderation
 	NotificationTypePostDeletedByAdmin     NotificationType = "POST_DELETED_BY_ADMIN"

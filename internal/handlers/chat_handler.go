@@ -405,6 +405,31 @@ func (h *ChatHandler) UnreactToMessage(c *gin.Context) {
 	h.reactToMessage(c, false)
 }
 
+// ReportMessage accepts reports from participants for incoming messages.
+func (h *ChatHandler) ReportMessage(reports *services.ReportService) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var req struct {
+			Reason string `json:"reason" binding:"required"`
+		}
+		if err := c.ShouldBindJSON(&req); err != nil {
+			utils.SendError(c, http.StatusBadRequest, "A report reason is required", utils.ErrValidation)
+			return
+		}
+		ctx := c.Request.Context()
+		reporter := c.GetString("user_id")
+		message, err := h.chatService.MessageToReport(ctx, reporter, c.Param("message_id"))
+		if err != nil {
+			h.handleError(c, err)
+			return
+		}
+		if err := reports.ReportChatMessage(ctx, reporter, message, req.Reason); err != nil {
+			h.handleError(c, err)
+			return
+		}
+		utils.SendSuccess(c, http.StatusOK, "Message reported", nil)
+	}
+}
+
 func (h *ChatHandler) reactToMessage(c *gin.Context, add bool) {
 	userID, exists := c.Get("user_id")
 	if !exists {

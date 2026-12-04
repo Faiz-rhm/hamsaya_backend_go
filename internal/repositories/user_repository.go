@@ -914,18 +914,31 @@ func (r *userRepository) SoftDelete(ctx context.Context, userID string) error {
 	return nil
 }
 
-// Restore reactivates a soft-deleted user by clearing deleted_at
+// ErrAccountDeletionPending indicates the account has an open deletion request.
+var ErrAccountDeletionPending = errors.New("account deletion is pending")
+
+// Restore reactivates a soft-deleted account without an open deletion request.
 func (r *userRepository) Restore(ctx context.Context, userID string) error {
 	query := `
 		UPDATE users
 		SET deleted_at = NULL, updated_at = $2
 		WHERE id = $1 AND deleted_at IS NOT NULL
+		AND NOT EXISTS (SELECT 1 FROM account_deletion_requests
+			WHERE user_id = $1 AND status IN ('pending','approved'))
 	`
 	result, err := r.db.Pool.Exec(ctx, query, userID, time.Now())
 	if err != nil {
 		return fmt.Errorf("failed to restore user: %w", err)
 	}
 	if result.RowsAffected() == 0 {
+		var pending bool
+		if err := r.db.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM account_deletion_requests
+			WHERE user_id=$1 AND status IN ('pending','approved'))`, userID).Scan(&pending); err != nil {
+			return fmt.Errorf("failed to check account deletion: %w", err)
+		}
+		if pending {
+			return ErrAccountDeletionPending
+		}
 		return fmt.Errorf("user not found or not deleted")
 	}
 	return nil

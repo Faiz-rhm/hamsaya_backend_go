@@ -435,7 +435,7 @@ func main() {
 	}
 	backupHandler := handlers.NewBackupHandler(backupService, logger)
 
-	deletionRequestService := services.NewDeletionRequestService(db, adminService, logger)
+	deletionRequestService := services.NewDeletionRequestService(db, logger)
 	deletionRequestHandler := handlers.NewDeletionRequestHandler(deletionRequestService, adminService, logger)
 
 	automodHandler := handlers.NewAutomodHandler(automodService, adminService, logger)
@@ -746,6 +746,12 @@ func main() {
 		}
 
 		// Category routes (marketplace categories)
+		savedSearchHandler := handlers.NewSavedSaleSearchHandler(db)
+		savedSearches := v1.Group("/saved-sale-searches", authMiddleware.RequireAuth())
+		savedSearches.GET("", savedSearchHandler.List)
+		savedSearches.POST("", savedSearchHandler.Create)
+		savedSearches.DELETE("/:id", savedSearchHandler.Delete)
+
 		categories := v1.Group("/categories")
 		{
 			categories.GET("", authMiddleware.OptionalAuth(), categoryHandler.ListCategories)
@@ -769,6 +775,7 @@ func main() {
 			chat.PUT("/messages/:message_id", verifiedAuth, chatHandler.EditMessage)
 			chat.DELETE("/messages/:message_id", verifiedAuth, chatHandler.DeleteMessage)
 			chat.POST("/messages/:message_id/delete-for-me", verifiedAuth, chatHandler.DeleteMessageForMe)
+			chat.POST("/messages/:message_id/report", authMiddleware.RequireAuth(), rateLimiter.LimitReports(), chatHandler.ReportMessage(reportService))
 			chat.POST("/messages/:message_id/react", verifiedAuth, chatHandler.ReactToMessage)
 			chat.DELETE("/messages/:message_id/react", verifiedAuth, chatHandler.UnreactToMessage)
 		}

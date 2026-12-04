@@ -38,14 +38,15 @@ type CommentReport struct {
 
 // UserReport represents a report for a user
 type UserReport struct {
-	ID             string    `json:"id"`
-	ReportedUser   string    `json:"reported_user"`
-	ReportedByID   string    `json:"reported_by_id"`
-	Reason         string    `json:"reason"`
-	Description    *string   `json:"description,omitempty"`
-	Resolved       bool      `json:"resolved"`
-	CreatedAt      time.Time `json:"created_at"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	ID           string    `json:"id"`
+	ReportedUser string    `json:"reported_user"`
+	ReportedByID string    `json:"reported_by_id"`
+	Reason       string    `json:"reason"`
+	Description  *string   `json:"description,omitempty"`
+	MessageID    *string   `json:"message_id,omitempty"`
+	Resolved     bool      `json:"resolved"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 // BusinessReport represents a report for a business

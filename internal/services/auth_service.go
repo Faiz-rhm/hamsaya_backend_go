@@ -434,6 +434,9 @@ func (s *AuthService) Login(ctx context.Context, req *models.LoginRequest) (*mod
 			// Deactivated user trying to login - reactivate on valid password
 			if deletedUser.PasswordHash != nil && s.passwordService.Verify(req.Password, *deletedUser.PasswordHash) {
 				if err := s.userRepo.Restore(ctx, deletedUser.ID); err != nil {
+					if errors.Is(err, repositories.ErrAccountDeletionPending) {
+						return nil, utils.NewUnauthorizedError("Account deletion is pending", err)
+					}
 					s.logger.Error("Failed to restore deactivated user", zap.String("user_id", deletedUser.ID), zap.Error(err))
 					return nil, utils.NewInternalError("Failed to reactivate account", err)
 				}

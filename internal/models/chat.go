@@ -22,6 +22,7 @@ type Conversation struct {
 	BusinessID     *string    `json:"business_id,omitempty"`
 	LastMessageAt  *time.Time `json:"last_message_at"`
 	CreatedAt      time.Time  `json:"created_at"`
+	WasCreated     bool       `json:"-"`
 }
 
 // Message represents a chat message
@@ -68,24 +69,25 @@ type ConversationResponse struct {
 // ConversationBizRef is a brief business reference shown next to a conversation
 // when the chat is scoped to a business.
 type ConversationBizRef struct {
-	ID     string  `json:"id"`
-	Name   string  `json:"name"`
-	Avatar *Photo  `json:"avatar,omitempty"`
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Avatar *Photo `json:"avatar,omitempty"`
 }
 
 // MessageResponse is the API response for a message
 type MessageResponse struct {
-	ID             string               `json:"id"`
-	ConversationID string               `json:"conversation_id"`
-	Sender         *UserInfo            `json:"sender"`
-	Content        *string              `json:"content"`
-	MessageType    MessageType          `json:"message_type"`
-	ProductID      *string              `json:"product_id,omitempty"`
-	ReplyTo        *MessageReplyPreview `json:"reply_to,omitempty"`
-	Reactions      []MessageReaction    `json:"reactions,omitempty"`
-	IsRead         bool                 `json:"is_read"`
-	CreatedAt      time.Time            `json:"created_at"`
-	EditedAt       *time.Time           `json:"edited_at,omitempty"`
+	ID                  string               `json:"id"`
+	ConversationID      string               `json:"conversation_id"`
+	ConversationStarted bool                 `json:"conversation_started,omitempty"`
+	Sender              *UserInfo            `json:"sender"`
+	Content             *string              `json:"content"`
+	MessageType         MessageType          `json:"message_type"`
+	ProductID           *string              `json:"product_id,omitempty"`
+	ReplyTo             *MessageReplyPreview `json:"reply_to,omitempty"`
+	Reactions           []MessageReaction    `json:"reactions,omitempty"`
+	IsRead              bool                 `json:"is_read"`
+	CreatedAt           time.Time            `json:"created_at"`
+	EditedAt            *time.Time           `json:"edited_at,omitempty"`
 }
 
 // MessageInfo is a brief message summary for conversation lists

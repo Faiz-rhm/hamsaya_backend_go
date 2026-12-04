@@ -2,11 +2,13 @@ package repositories
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/hamsaya/backend/internal/models"
 	"github.com/hamsaya/backend/pkg/database"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // ConversationRepository defines the interface for conversation operations
@@ -66,9 +68,14 @@ func (r *conversationRepository) GetOrCreate(ctx context.Context, userID1, userI
 	)
 
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return r.GetByParticipants(ctx, participant1, participant2, businessID)
+		}
 		return nil, fmt.Errorf("failed to create conversation: %w", err)
 	}
 
+	conversation.WasCreated = true
 	return conversation, nil
 }
 

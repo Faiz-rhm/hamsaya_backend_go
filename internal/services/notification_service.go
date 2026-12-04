@@ -135,6 +135,7 @@ func channelForType(t models.NotificationType) string {
 	case models.NotificationTypeSellExpired,
 		models.NotificationTypeSellInterested,
 		models.NotificationTypeSellSold,
+		models.NotificationTypeSavedSearchMatch,
 		models.NotificationTypeSellExpiring:
 		return "sales"
 	default:
@@ -164,6 +165,7 @@ func typeToCategory(t models.NotificationType) models.NotificationCategory {
 	case models.NotificationTypeSellExpired,
 		models.NotificationTypeSellInterested,
 		models.NotificationTypeSellSold,
+		models.NotificationTypeSavedSearchMatch,
 		models.NotificationTypeSellExpiring:
 		return models.NotificationCategorySales
 	case models.NotificationTypeWelcome,

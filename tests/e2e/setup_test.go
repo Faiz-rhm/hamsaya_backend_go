@@ -286,7 +286,9 @@ func buildRouter(
 	commentHandler := handlers.NewCommentHandler(commentSvc, validator, logger)
 	chatHandler := handlers.NewChatHandler(chatSvc, wsHub, validator, logger, cfg)
 	searchHandler := handlers.NewSearchHandler(searchSvc, validator, logger)
-	profileHandler := handlers.NewProfileHandler(profileSvc, nil, nil, validator, logger)
+	deletionService := services.NewDeletionRequestService(db, logger)
+	profileHandler := handlers.NewProfileHandler(profileSvc, nil, deletionService, validator, logger)
+	deletionHandler := handlers.NewDeletionRequestHandler(deletionService, adminSvc, logger)
 	relationshipsHandler := handlers.NewRelationshipsHandler(relationshipsSvc, logger)
 	businessHandler := handlers.NewBusinessHandler(businessSvc, nil, validator, logger)
 	categoryHandler := handlers.NewCategoryHandler(categorySvc, validator, logger)
@@ -424,6 +426,7 @@ func buildRouter(
 	// Chat routes
 	chat := v1.Group("/chat", requireAuth)
 	chat.POST("/messages", chatHandler.SendMessage)
+	chat.POST("/messages/:message_id/report", chatHandler.ReportMessage(reportSvc))
 	chat.GET("/conversations", chatHandler.GetConversations)
 	chat.GET("/conversations/:conversation_id/messages", chatHandler.GetMessages)
 	chat.POST("/conversations/:conversation_id/read", chatHandler.MarkConversationAsRead)
@@ -447,6 +450,11 @@ func buildRouter(
 	categories.GET("/:category_id", categoryHandler.GetCategory)
 
 	// Search routes
+	saved := v1.Group("/saved-sale-searches", requireAuth)
+	savedHandler := handlers.NewSavedSaleSearchHandler(db)
+	saved.GET("", savedHandler.List)
+	saved.POST("", savedHandler.Create)
+	saved.DELETE("/:id", savedHandler.Delete)
 	v1.GET("/search", requireAuth, searchHandler.Search)
 	v1.GET("/search/users", requireAuth, searchHandler.SearchUsers)
 	v1.GET("/search/posts", requireAuth, searchHandler.SearchPosts)
@@ -465,6 +473,7 @@ func buildRouter(
 
 	// Admin routes
 	admin := v1.Group("/admin", authMW.RequireAdmin())
+	admin.POST("/deletion-requests/:id/approve", deletionHandler.Approve)
 	admin.GET("/stats", adminHandler.GetDashboardStats)
 	admin.GET("/users", adminHandler.ListUsers)
 	admin.GET("/users/:user_id", adminHandler.GetUser)
@@ -533,4 +542,3 @@ func buildRouter(
 
 	return r
 }
-

@@ -16,11 +16,11 @@ import (
 
 // ProfileHandler handles profile-related endpoints
 type ProfileHandler struct {
-	profileService          *services.ProfileService
-	storageService          *services.StorageService
-	deletionRequestService  *services.DeletionRequestService
-	validator               *utils.Validator
-	logger                  *zap.Logger
+	profileService         *services.ProfileService
+	storageService         *services.StorageService
+	deletionRequestService *services.DeletionRequestService
+	validator              *utils.Validator
+	logger                 *zap.Logger
 }
 
 // NewProfileHandler creates a new profile handler
@@ -391,21 +391,14 @@ func (h *ProfileHandler) DeleteAccount(c *gin.Context) {
 		reason += "\n\n" + details
 	}
 
-	// Open a GDPR-style deletion request before soft-deleting so the
-	// admin panel's deletion-requests page surfaces every user-initiated
-	// deletion. Best-effort: a failure here does not block the user from
-	// finishing their delete — they shouldn't get stuck because of an
-	// internal bookkeeping problem.
 	if h.deletionRequestService != nil {
-		if _, err := h.deletionRequestService.Create(
-			c.Request.Context(),
-			uid,
-			reason,
-			c.ClientIP(),
-		); err != nil {
-			h.logger.Warn("Failed to record deletion request",
-				zap.String("user_id", uid), zap.Error(err))
+		id, err := h.deletionRequestService.RequestFromUser(c.Request.Context(), uid, reason, c.ClientIP())
+		if err != nil {
+			h.handleError(c, utils.NewInternalError("Unable to request account deletion", err))
+			return
 		}
+		utils.SendSuccess(c, http.StatusAccepted, "Account deletion requested", gin.H{"request_id": id})
+		return
 	}
 
 	if err := h.profileService.DeactivateAccount(c.Request.Context(), uid); err != nil {

@@ -136,7 +136,34 @@ func (s *ChatService) SendMessage(ctx context.Context, senderID string, req *mod
 	go s.notifyMessageSent(message, req.RecipientID, conversation)
 
 	// Get enriched message response
-	return s.enrichMessage(ctx, message, senderID)
+	response, err := s.enrichMessage(ctx, message, senderID)
+	if err != nil {
+		return nil, err
+	}
+	response.ConversationStarted = conversation.WasCreated
+	return response, nil
+}
+
+// MessageToReport returns an incoming message from the reporter's conversation.
+func (s *ChatService) MessageToReport(ctx context.Context, reporterID, messageID string) (*models.Message, error) {
+	if _, err := uuid.Parse(messageID); err != nil {
+		return nil, utils.NewBadRequestError("Invalid message ID", nil)
+	}
+	message, err := s.messageRepo.GetByID(ctx, messageID)
+	if err != nil || message == nil {
+		return nil, utils.NewNotFoundError("Message not found", err)
+	}
+	allowed, err := s.conversationRepo.IsParticipant(ctx, message.ConversationID, reporterID)
+	if err != nil {
+		return nil, utils.NewInternalError("Unable to check conversation", err)
+	}
+	if !allowed {
+		return nil, utils.NewNotFoundError("Message not found", nil)
+	}
+	if message.SenderID == reporterID {
+		return nil, utils.NewBadRequestError("Cannot report your own message", nil)
+	}
+	return message, nil
 }
 
 func (s *ChatService) GetInboxUnreadCount(ctx context.Context, userID string) (int, error) {

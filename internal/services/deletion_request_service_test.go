@@ -38,9 +38,8 @@ func TestDeletionRequestService_RejectNotesWhitespaceCountsAsEmpty(t *testing.T)
 }
 
 func TestNewDeletionRequestService_ConstructorWires(t *testing.T) {
-	svc := NewDeletionRequestService(nil, nil, zap.NewNop())
+	svc := NewDeletionRequestService(nil, zap.NewNop())
 	require.NotNil(t, svc)
 	assert.Nil(t, svc.db)
-	assert.Nil(t, svc.adminService)
 	assert.NotNil(t, svc.logger)
 }

@@ -1,6 +1,7 @@
 package e2e
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -93,20 +94,43 @@ func TestE2E_Auth_DeleteAccount(t *testing.T) {
 
 	tokens := register(t, env, email, "Password123!")
 
-	// Delete account requires current password confirmation
-	body := `{"password":"Password123!"}`
+	admin := register(t, env, fmt.Sprintf("e2e-deleteacct-admin-%d@test.local", time.Now().UnixNano()), "Password123!")
+	env.makeAdmin(t, admin.UserID)
+	postID := createPost(t, env, tokens.AccessToken, "Deleted account post")
+	body := `{"reason":"Privacy concern"}`
 	resp := env.do(bearerReq(http.MethodDelete,
 		env.url("/api/v1/users/me"), tokens.AccessToken, body))
 	defer func() { _ = resp.Body.Close() }()
 	raw, _ := io.ReadAll(resp.Body)
-	assert.Equal(t, http.StatusOK, resp.StatusCode, "delete account failed: %s", string(raw))
+	require.Equal(t, http.StatusAccepted, resp.StatusCode, "delete account failed: %s", string(raw))
+	var request struct {
+		Data struct {
+			RequestID string `json:"request_id"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &request))
+	require.NotEmpty(t, request.Data.RequestID)
 
-	// Soft-deleted accounts are reactivated on next valid-password login
+	// A pending deletion request must survive an attempted login.
 	loginResp := env.do(mustPost(env.url("/api/v1/auth/login"),
 		fmt.Sprintf(`{"email":%q,"password":"Password123!"}`, email)))
 	defer func() { _ = loginResp.Body.Close() }()
-	assert.Equal(t, http.StatusOK, loginResp.StatusCode,
-		"soft-deleted account should be reactivated on login")
+	require.Equal(t, http.StatusUnauthorized, loginResp.StatusCode)
+
+	approval := env.do(bearerReq(http.MethodPost, env.url("/api/v1/admin/deletion-requests/"+request.Data.RequestID+"/approve"), admin.AccessToken, `{}`))
+	defer approval.Body.Close()
+	approvalBody, _ := io.ReadAll(approval.Body)
+	require.Equal(t, http.StatusOK, approval.StatusCode, string(approvalBody))
+	var status string
+	var hasUser, hasPost bool
+	err := env.db.Pool.QueryRow(context.Background(), `SELECT status,
+		EXISTS (SELECT 1 FROM users WHERE id=$2), EXISTS (SELECT 1 FROM posts WHERE id=$3)
+		FROM account_deletion_requests WHERE id=$1`, request.Data.RequestID, tokens.UserID, postID).Scan(&status, &hasUser, &hasPost)
+	require.NoError(t, err)
+	assert.Equal(t, "completed", status)
+	assert.False(t, hasUser)
+	assert.False(t, hasPost)
+	_, _ = env.db.Pool.Exec(context.Background(), `DELETE FROM account_deletion_requests WHERE id=$1`, request.Data.RequestID)
 }
 
 func TestE2E_Auth_LogoutAll(t *testing.T) {

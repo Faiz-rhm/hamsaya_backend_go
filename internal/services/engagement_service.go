@@ -74,7 +74,8 @@ func (s *EngagementService) RunHourly(ctx context.Context) error {
 	vr := s.sendVerificationReminder(ctx)
 	fp := s.sendFirstPostNudge(ctx)
 	mr := s.sendMonthlyBusinessReport(ctx)
-	if ev+wb+sx+ud+pc+vr+fp+mr > 0 {
+	ss := s.sendSavedSearchMatches(ctx)
+	if ev+wb+sx+ud+pc+vr+fp+mr+ss > 0 {
 		s.logger.Info("engagement run complete",
 			zap.Int("event_reminders", ev),
 			zap.Int("winback", wb),
@@ -84,6 +85,7 @@ func (s *EngagementService) RunHourly(ctx context.Context) error {
 			zap.Int("verification_reminder", vr),
 			zap.Int("first_post_nudge", fp),
 			zap.Int("monthly_report", mr),
+			zap.Int("saved_search_matches", ss),
 		)
 	}
 	return nil

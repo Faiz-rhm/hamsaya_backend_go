@@ -13,18 +13,17 @@ import (
 )
 
 // DeletionRequestService manages GDPR-style account deletion requests.
-// The flow: admin (or self-service in a future iteration) creates a
+// The flow: the user or an admin creates a
 // pending request → another admin reviews and approves/rejects → on
 // approval, the actual user delete is run and status flips to completed.
 // Splitting request from execution gives a paper trail for compliance.
 type DeletionRequestService struct {
-	db           *database.DB
-	adminService *AdminService
-	logger       *zap.Logger
+	db     *database.DB
+	logger *zap.Logger
 }
 
-func NewDeletionRequestService(db *database.DB, adminService *AdminService, logger *zap.Logger) *DeletionRequestService {
-	return &DeletionRequestService{db: db, adminService: adminService, logger: logger}
+func NewDeletionRequestService(db *database.DB, logger *zap.Logger) *DeletionRequestService {
+	return &DeletionRequestService{db: db, logger: logger}
 }
 
 type DeletionRequestRow struct {
@@ -48,10 +47,44 @@ type DeletionRequestRow struct {
 // requesting client where appropriate.
 func (s *DeletionRequestService) Create(ctx context.Context, userID, reason, ip string) (uuid.UUID, error) {
 	id := uuid.New()
-	if _, err := s.db.Pool.Exec(ctx, `
+	if err := s.db.Pool.QueryRow(ctx, `
 		INSERT INTO account_deletion_requests (id, user_id, reason, user_ip)
-		VALUES ($1, $2, NULLIF($3,''), NULLIF($4,''))
-	`, id, userID, reason, ip); err != nil {
+		SELECT $1, id, NULLIF($3,''), NULLIF($4,'') FROM users WHERE id=$2
+		RETURNING id
+	`, id, userID, reason, ip).Scan(&id); err != nil {
+		return uuid.Nil, err
+	}
+	return id, nil
+}
+
+// RequestFromUser records the request and deactivates the account in one transaction.
+func (s *DeletionRequestService) RequestFromUser(ctx context.Context, userID, reason, ip string) (uuid.UUID, error) {
+	tx, err := s.db.Pool.Begin(ctx)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	// Serialize repeated requests for the same account before looking for an open one.
+	var lockedID string
+	if err = tx.QueryRow(ctx, `UPDATE users SET deleted_at=COALESCE(deleted_at,NOW()), updated_at=NOW() WHERE id=$1 RETURNING id`, userID).Scan(&lockedID); err != nil {
+		return uuid.Nil, err
+	}
+	var id uuid.UUID
+	err = tx.QueryRow(ctx, `SELECT id FROM account_deletion_requests
+		WHERE user_id=$1 AND status IN ('pending','approved') ORDER BY requested_at DESC LIMIT 1`, userID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = tx.QueryRow(ctx, `INSERT INTO account_deletion_requests (user_id, reason, user_ip)
+			VALUES ($1, NULLIF($2,''), NULLIF($3,'')) RETURNING id`, userID, reason, ip).Scan(&id)
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if _, err = tx.Exec(ctx, `UPDATE user_sessions SET revoked=true, revoked_at=NOW(), updated_at=NOW()
+		WHERE user_id=$1 AND revoked=false`, userID); err != nil {
+		return uuid.Nil, err
+	}
+	if err = tx.Commit(ctx); err != nil {
 		return uuid.Nil, err
 	}
 	return id, nil
@@ -118,37 +151,29 @@ func (s *DeletionRequestService) Approve(ctx context.Context, id, adminID, notes
 		}
 		return err
 	}
-	if status != "pending" {
+	if status == "completed" {
+		return nil
+	}
+	if status != "pending" && status != "approved" {
 		return fmt.Errorf("request is %s, not pending", status)
 	}
 
-	if _, err := tx.Exec(ctx, `
-		UPDATE account_deletion_requests
-		SET status='approved', reviewed_at=NOW(), reviewed_by=$1, review_notes=NULLIF($2,'')
-		WHERE id=$3
-	`, adminID, notes, id); err != nil {
+	// Posts can survive a user delete through ON DELETE SET NULL, leaving
+	// personal content or violating the author check. Remove owned posts first.
+	if _, err := tx.Exec(ctx, `DELETE FROM posts WHERE user_id=$1 OR business_id IN
+		(SELECT id FROM business_profiles WHERE user_id=$1)`, userID); err != nil {
+		return fmt.Errorf("remove account posts: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM users WHERE id=$1`, userID); err != nil {
+		return fmt.Errorf("remove account: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `UPDATE account_deletion_requests
+		SET status='completed', reviewed_at=NOW(), reviewed_by=$1, review_notes=NULLIF($2,''),
+		    completed_at=NOW(), reason=NULL, user_ip=NULL
+		WHERE user_id=$3 AND status IN ('pending','approved')`, adminID, notes, userID); err != nil {
 		return err
 	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return err
-	}
-
-	// Run actual delete via AdminService outside the tx (it has its own
-	// internal transaction). On failure, the request stays approved but
-	// not completed — admin can retry.
-	if err := s.adminService.DeleteUser(ctx, userID.String(), adminID); err != nil {
-		s.logger.Error("approve→delete failed", zap.String("request_id", id), zap.Error(err))
-		return err
-	}
-
-	if _, err := s.db.Pool.Exec(ctx,
-		`UPDATE account_deletion_requests SET status='completed', completed_at=NOW() WHERE id=$1`,
-		id,
-	); err != nil {
-		s.logger.Warn("status→completed failed", zap.String("request_id", id), zap.Error(err))
-	}
-	return nil
+	return tx.Commit(ctx)
 }
 
 // Reject closes a request without deleting the user. notes is required

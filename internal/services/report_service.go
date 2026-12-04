@@ -2,6 +2,8 @@ package services
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"github.com/hamsaya/backend/internal/models"
 	"github.com/hamsaya/backend/internal/repositories"
@@ -203,6 +205,35 @@ func (s *ReportService) ReportBusiness(ctx context.Context, userID, businessID s
 		return utils.NewInternalServerError("Failed to create report", err)
 	}
 
+	return nil
+}
+
+// ReportChatMessage places a participant-authorized message in the existing user moderation queue.
+func (s *ReportService) ReportChatMessage(ctx context.Context, reporterID string, message *models.Message, reason string) error {
+	switch reason {
+	case "spam_or_scam", "harassment", "other":
+	default:
+		return utils.NewBadRequestError("Invalid report reason", nil)
+	}
+	description := fmt.Sprintf("Chat message %s (%s)", message.ID, message.MessageType)
+	if message.MessageType == models.MessageTypeText && message.Content != nil {
+		excerpt := []rune(strings.TrimSpace(*message.Content))
+		if len(excerpt) > 350 {
+			excerpt = append(excerpt[:350], '…')
+		}
+		if len(excerpt) > 0 {
+			description += "\n\n" + string(excerpt)
+		}
+	}
+	if err := s.reportRepo.CreateUserReport(ctx, &models.UserReport{
+		ReportedUser: message.SenderID,
+		ReportedByID: reporterID,
+		Reason:       "Chat message: " + reason,
+		Description:  &description,
+		MessageID:    &message.ID,
+	}); err != nil {
+		return utils.NewInternalError("Failed to create message report", err)
+	}
 	return nil
 }
 
