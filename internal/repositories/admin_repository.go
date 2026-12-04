@@ -19,7 +19,7 @@ type AdminRepository interface {
 	GetUserAnalytics(ctx context.Context, period string) (*models.UserAnalytics, error)
 	GetPostAnalytics(ctx context.Context, period string) (*models.PostAnalytics, error)
 	GetEngagementAnalytics(ctx context.Context, period string) (*models.EngagementAnalytics, error)
-	
+
 	ListUsers(ctx context.Context, filter *models.AdminUserFilter) ([]*models.AdminUserResponse, int64, error)
 	// GetUserProvinceCounts returns a per-province breakdown of users with
 	// non-empty province set on their profile, ordered by descending count.
@@ -40,21 +40,21 @@ type AdminRepository interface {
 	UnsuspendUser(ctx context.Context, userID string) error
 	UpdateUserRole(ctx context.Context, userID string, role models.UserRole) error
 	DeleteUser(ctx context.Context, userID string) error
-	
+
 	ListPosts(ctx context.Context, filter *models.AdminPostFilter) ([]*models.AdminPostResponse, int64, error)
 	GetPostByID(ctx context.Context, postID string) (*models.AdminPostDetailResponse, error)
 	GetPostComments(ctx context.Context, postID string) ([]models.AdminPostCommentResponse, error)
 	UpdatePostStatus(ctx context.Context, postID, status string) error
 	UpdatePost(ctx context.Context, postID string, req *models.AdminUpdatePostRequest) error
 	DeletePost(ctx context.Context, postID string) error
-	
+
 	ListComments(ctx context.Context, filter *models.AdminCommentFilter) ([]*models.AdminCommentResponse, int64, error)
 	GetCommentByID(ctx context.Context, commentID string) (*models.AdminCommentDetailResponse, error)
 	DeleteComment(ctx context.Context, commentID string) error
 	RestoreComment(ctx context.Context, commentID string) error
 	UpdateCommentContent(ctx context.Context, commentID, content string) error
 	ResolveCommentReportsByCommentID(ctx context.Context, commentID string) error
-	
+
 	ListBusinesses(ctx context.Context, filter *models.AdminBusinessFilter) ([]*models.AdminBusinessResponse, int64, error)
 	GetBusinessByID(ctx context.Context, businessID string) (*models.AdminBusinessDetailResponse, error)
 	GetBusinessPosts(ctx context.Context, businessID string, limit int) ([]*models.AdminPostResponse, error)
@@ -63,7 +63,7 @@ type AdminRepository interface {
 	GetBusinessGallery(ctx context.Context, businessID string) ([]models.AttachmentResponse, error)
 	UpdateBusinessStatus(ctx context.Context, businessID, status string) error
 	DeleteBusiness(ctx context.Context, businessID string) error
-	
+
 	ListPostReports(ctx context.Context, filter *models.AdminReportFilter) ([]*models.AdminPostReportResponse, int64, error)
 	GetPostReportByID(ctx context.Context, reportID string) (*models.AdminPostReportResponse, error)
 	ListCommentReports(ctx context.Context, filter *models.AdminReportFilter) ([]*models.AdminCommentReportResponse, int64, error)
@@ -76,7 +76,7 @@ type AdminRepository interface {
 	UpdateCommentReportStatus(ctx context.Context, reportID, status string) error
 	UpdateUserReportResolved(ctx context.Context, reportID string, resolved bool) error
 	UpdateBusinessReportStatus(ctx context.Context, reportID, status string) error
-	
+
 	GetAllUserIDs(ctx context.Context) ([]string, error)
 	GetUserIDsByProvince(ctx context.Context, province string) ([]string, error)
 	GetUserIDsByProvinces(ctx context.Context, provinces []string) ([]string, error)
@@ -187,9 +187,9 @@ func (r *adminRepository) GetDashboardStats(ctx context.Context) (*models.Dashbo
 
 func (r *adminRepository) GetUserAnalytics(ctx context.Context, period string) (*models.UserAnalytics, error) {
 	analytics := &models.UserAnalytics{}
-	
+
 	interval := r.getPeriodInterval(period)
-	
+
 	growthQuery := fmt.Sprintf(`
 		SELECT DATE(created_at) as date, COUNT(*) as count
 		FROM users
@@ -197,13 +197,13 @@ func (r *adminRepository) GetUserAnalytics(ctx context.Context, period string) (
 		GROUP BY DATE(created_at)
 		ORDER BY date
 	`, interval)
-	
+
 	rows, err := r.db.Pool.Query(ctx, growthQuery)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	
+
 	for rows.Next() {
 		var data models.TimeSeriesData
 		var date time.Time
@@ -213,7 +213,7 @@ func (r *adminRepository) GetUserAnalytics(ctx context.Context, period string) (
 		data.Date = date.Format("2006-01-02")
 		analytics.GrowthData = append(analytics.GrowthData, data)
 	}
-	
+
 	// "Active users" = users who actually USED the app in the period, not just
 	// those who posted. Union of all engagement signals (posts, likes, comments,
 	// messages) plus explicit logins, so browsers/likers/chatters are counted,
@@ -273,9 +273,9 @@ func (r *adminRepository) GetUserAnalytics(ctx context.Context, period string) (
 
 func (r *adminRepository) GetPostAnalytics(ctx context.Context, period string) (*models.PostAnalytics, error) {
 	analytics := &models.PostAnalytics{}
-	
+
 	interval := r.getPeriodInterval(period)
-	
+
 	timeQuery := fmt.Sprintf(`
 		SELECT DATE(created_at) as date, COUNT(*) as count
 		FROM posts
@@ -283,13 +283,13 @@ func (r *adminRepository) GetPostAnalytics(ctx context.Context, period string) (
 		GROUP BY DATE(created_at)
 		ORDER BY date
 	`, interval)
-	
+
 	rows, err := r.db.Pool.Query(ctx, timeQuery)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	
+
 	for rows.Next() {
 		var data models.TimeSeriesData
 		var date time.Time
@@ -299,20 +299,20 @@ func (r *adminRepository) GetPostAnalytics(ctx context.Context, period string) (
 		data.Date = date.Format("2006-01-02")
 		analytics.PostsOverTime = append(analytics.PostsOverTime, data)
 	}
-	
+
 	typeQuery := `
 		SELECT type, COUNT(*) as count
 		FROM posts
 		WHERE deleted_at IS NULL
 		GROUP BY type
 	`
-	
+
 	typeRows, err := r.db.Pool.Query(ctx, typeQuery)
 	if err != nil {
 		return nil, err
 	}
 	defer typeRows.Close()
-	
+
 	for typeRows.Next() {
 		var data models.PostTypeCount
 		if err := typeRows.Scan(&data.Type, &data.Count); err != nil {
@@ -320,20 +320,20 @@ func (r *adminRepository) GetPostAnalytics(ctx context.Context, period string) (
 		}
 		analytics.PostsByType = append(analytics.PostsByType, data)
 	}
-	
+
 	err = r.db.Pool.QueryRow(ctx, "SELECT COUNT(*) FROM posts WHERE deleted_at IS NULL").Scan(&analytics.TotalPosts)
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return analytics, nil
 }
 
 func (r *adminRepository) GetEngagementAnalytics(ctx context.Context, period string) (*models.EngagementAnalytics, error) {
 	analytics := &models.EngagementAnalytics{}
-	
+
 	interval := r.getPeriodInterval(period)
-	
+
 	likesQuery := fmt.Sprintf(`
 		SELECT DATE(created_at) as date, COUNT(*) as count
 		FROM post_likes
@@ -341,13 +341,13 @@ func (r *adminRepository) GetEngagementAnalytics(ctx context.Context, period str
 		GROUP BY DATE(created_at)
 		ORDER BY date
 	`, interval)
-	
+
 	rows, err := r.db.Pool.Query(ctx, likesQuery)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	
+
 	for rows.Next() {
 		var data models.TimeSeriesData
 		var date time.Time
@@ -357,7 +357,7 @@ func (r *adminRepository) GetEngagementAnalytics(ctx context.Context, period str
 		data.Date = date.Format("2006-01-02")
 		analytics.LikesOverTime = append(analytics.LikesOverTime, data)
 	}
-	
+
 	commentsQuery := fmt.Sprintf(`
 		SELECT DATE(created_at) as date, COUNT(*) as count
 		FROM post_comments
@@ -365,13 +365,13 @@ func (r *adminRepository) GetEngagementAnalytics(ctx context.Context, period str
 		GROUP BY DATE(created_at)
 		ORDER BY date
 	`, interval)
-	
+
 	commentRows, err := r.db.Pool.Query(ctx, commentsQuery)
 	if err != nil {
 		return nil, err
 	}
 	defer commentRows.Close()
-	
+
 	for commentRows.Next() {
 		var data models.TimeSeriesData
 		var date time.Time
@@ -381,7 +381,7 @@ func (r *adminRepository) GetEngagementAnalytics(ctx context.Context, period str
 		data.Date = date.Format("2006-01-02")
 		analytics.CommentsOverTime = append(analytics.CommentsOverTime, data)
 	}
-	
+
 	totalsQuery := `
 		SELECT 
 			(SELECT COUNT(*) FROM post_likes) as total_likes,
@@ -392,7 +392,7 @@ func (r *adminRepository) GetEngagementAnalytics(ctx context.Context, period str
 	if err != nil {
 		return nil, err
 	}
-	
+
 	return analytics, nil
 }
 
@@ -595,49 +595,49 @@ func (r *adminRepository) ListUsers(ctx context.Context, filter *models.AdminUse
 	var conditions []string
 	var args []interface{}
 	argIndex := 1
-	
+
 	conditions = append(conditions, "u.deleted_at IS NULL")
-	
+
 	if filter.Search != "" {
 		conditions = append(conditions, fmt.Sprintf(`(u.email ILIKE $%d ESCAPE '\' OR p.first_name ILIKE $%d ESCAPE '\' OR p.last_name ILIKE $%d ESCAPE '\')`, argIndex, argIndex, argIndex))
 		args = append(args, "%"+EscapeLike(filter.Search)+"%")
 		argIndex++
 	}
-	
+
 	if filter.Role != "" {
 		conditions = append(conditions, fmt.Sprintf("u.role = $%d", argIndex))
 		args = append(args, filter.Role)
 		argIndex++
 	}
-	
+
 	switch filter.Status {
 	case "suspended":
 		conditions = append(conditions, "u.locked_until > NOW()")
 	case "active":
 		conditions = append(conditions, "(u.locked_until IS NULL OR u.locked_until <= NOW())")
 	}
-	
+
 	if filter.Province != "" {
 		conditions = append(conditions, fmt.Sprintf("p.province = $%d", argIndex))
 		args = append(args, filter.Province)
 		argIndex++
 	}
-	
+
 	whereClause := strings.Join(conditions, " AND ")
-	
+
 	countQuery := fmt.Sprintf(`
 		SELECT COUNT(*)
 		FROM users u
 		LEFT JOIN profiles p ON u.id = p.id
 		WHERE %s
 	`, whereClause)
-	
+
 	var totalCount int64
 	err := r.db.Pool.QueryRow(ctx, countQuery, args...).Scan(&totalCount)
 	if err != nil {
 		return nil, 0, err
 	}
-	
+
 	sortBy := "u.created_at"
 	switch filter.SortBy {
 	case "email":
@@ -645,23 +645,23 @@ func (r *adminRepository) ListUsers(ctx context.Context, filter *models.AdminUse
 	case "name":
 		sortBy = "p.first_name"
 	}
-	
+
 	sortDir := "DESC"
 	if filter.SortDir == "asc" {
 		sortDir = "ASC"
 	}
-	
+
 	limit := 20
 	if filter.Limit > 0 && filter.Limit <= 100 {
 		limit = filter.Limit
 	}
-	
+
 	page := 1
 	if filter.Page > 0 {
 		page = filter.Page
 	}
 	offset := (page - 1) * limit
-	
+
 	query := fmt.Sprintf(`
 		SELECT
 			u.id, u.email, u.phone, u.email_verified, u.mfa_enabled, u.role,
@@ -688,15 +688,15 @@ func (r *adminRepository) ListUsers(ctx context.Context, filter *models.AdminUse
 		ORDER BY %s %s
 		LIMIT $%d OFFSET $%d
 	`, whereClause, sortBy, sortDir, argIndex, argIndex+1)
-	
+
 	args = append(args, limit, offset)
-	
+
 	rows, err := r.db.Pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer rows.Close()
-	
+
 	var users []*models.AdminUserResponse
 	for rows.Next() {
 		user := &models.AdminUserResponse{}
@@ -716,7 +716,7 @@ func (r *adminRepository) ListUsers(ctx context.Context, filter *models.AdminUse
 		user.IsSuspended = user.LockedUntil != nil && user.LockedUntil.After(time.Now())
 		users = append(users, user)
 	}
-	
+
 	return users, totalCount, nil
 }
 
@@ -736,7 +736,7 @@ func (r *adminRepository) GetUserByID(ctx context.Context, userID string) (*mode
 		LEFT JOIN profiles p ON u.id = p.id
 		WHERE u.id = $1 AND u.deleted_at IS NULL
 	`
-	
+
 	user := &models.AdminUserResponse{}
 	var longitude, latitude *float64
 	err := r.db.Pool.QueryRow(ctx, query, userID).Scan(
@@ -894,21 +894,21 @@ func (r *adminRepository) ListPosts(ctx context.Context, filter *models.AdminPos
 	var conditions []string
 	var args []interface{}
 	argIndex := 1
-	
+
 	conditions = append(conditions, "p.deleted_at IS NULL")
-	
+
 	if filter.Search != "" {
 		conditions = append(conditions, fmt.Sprintf(`(p.title ILIKE $%d ESCAPE '\' OR p.description ILIKE $%d ESCAPE '\')`, argIndex, argIndex))
 		args = append(args, "%"+EscapeLike(filter.Search)+"%")
 		argIndex++
 	}
-	
+
 	if filter.Type != "" && filter.Type != "all" {
 		conditions = append(conditions, fmt.Sprintf("p.type = $%d", argIndex))
 		args = append(args, filter.Type)
 		argIndex++
 	}
-	
+
 	if filter.Status != "" {
 		// posts.status is boolean: true = visible, false = hidden
 		statusBool := filter.Status == "ACTIVE" || filter.Status == "true"
@@ -916,44 +916,44 @@ func (r *adminRepository) ListPosts(ctx context.Context, filter *models.AdminPos
 		args = append(args, statusBool)
 		argIndex++
 	}
-	
+
 	if filter.UserID != "" {
 		conditions = append(conditions, fmt.Sprintf("p.user_id = $%d", argIndex))
 		args = append(args, filter.UserID)
 		argIndex++
 	}
-	
+
 	if filter.Reported {
 		conditions = append(conditions, "EXISTS (SELECT 1 FROM post_reports pr WHERE pr.post_id = p.id)")
 	}
-	
+
 	whereClause := strings.Join(conditions, " AND ")
-	
+
 	countQuery := fmt.Sprintf(`SELECT COUNT(*) FROM posts p WHERE %s`, whereClause)
-	
+
 	var totalCount int64
 	err := r.db.Pool.QueryRow(ctx, countQuery, args...).Scan(&totalCount)
 	if err != nil {
 		return nil, 0, err
 	}
-	
+
 	sortBy := "p.created_at"
 	sortDir := "DESC"
 	if filter.SortDir == "asc" {
 		sortDir = "ASC"
 	}
-	
+
 	limit := 20
 	if filter.Limit > 0 && filter.Limit <= 100 {
 		limit = filter.Limit
 	}
-	
+
 	page := 1
 	if filter.Page > 0 {
 		page = filter.Page
 	}
 	offset := (page - 1) * limit
-	
+
 	query := fmt.Sprintf(`
 		SELECT 
 			p.id, p.type, p.title, p.description,
@@ -972,15 +972,15 @@ func (r *adminRepository) ListPosts(ctx context.Context, filter *models.AdminPos
 		ORDER BY %s %s
 		LIMIT $%d OFFSET $%d
 	`, whereClause, sortBy, sortDir, argIndex, argIndex+1)
-	
+
 	args = append(args, limit, offset)
-	
+
 	rows, err := r.db.Pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer rows.Close()
-	
+
 	var posts []*models.AdminPostResponse
 	for rows.Next() {
 		post := &models.AdminPostResponse{}
@@ -996,7 +996,7 @@ func (r *adminRepository) ListPosts(ctx context.Context, filter *models.AdminPos
 		}
 		posts = append(posts, post)
 	}
-	
+
 	return posts, totalCount, nil
 }
 
@@ -1283,38 +1283,38 @@ func (r *adminRepository) ListComments(ctx context.Context, filter *models.Admin
 		args = append(args, filter.PostID)
 		argIndex++
 	}
-	
+
 	if filter.UserID != "" {
 		conditions = append(conditions, fmt.Sprintf("c.user_id = $%d", argIndex))
 		args = append(args, filter.UserID)
 		argIndex++
 	}
-	
+
 	if filter.Reported {
 		conditions = append(conditions, "EXISTS (SELECT 1 FROM comment_reports cr WHERE cr.comment_id = c.id)")
 	}
-	
+
 	whereClause := strings.Join(conditions, " AND ")
-	
+
 	countQuery := fmt.Sprintf(`SELECT COUNT(*) FROM post_comments c WHERE %s`, whereClause)
-	
+
 	var totalCount int64
 	err := r.db.Pool.QueryRow(ctx, countQuery, args...).Scan(&totalCount)
 	if err != nil {
 		return nil, 0, err
 	}
-	
+
 	limit := 20
 	if filter.Limit > 0 && filter.Limit <= 100 {
 		limit = filter.Limit
 	}
-	
+
 	page := 1
 	if filter.Page > 0 {
 		page = filter.Page
 	}
 	offset := (page - 1) * limit
-	
+
 	query := fmt.Sprintf(`
 		SELECT 
 			c.id, c.text, c.post_id, p.title,
@@ -1330,15 +1330,15 @@ func (r *adminRepository) ListComments(ctx context.Context, filter *models.Admin
 		ORDER BY c.created_at DESC
 		LIMIT $%d OFFSET $%d
 	`, whereClause, argIndex, argIndex+1)
-	
+
 	args = append(args, limit, offset)
-	
+
 	rows, err := r.db.Pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer rows.Close()
-	
+
 	var comments []*models.AdminCommentResponse
 	for rows.Next() {
 		comment := &models.AdminCommentResponse{}
@@ -1353,7 +1353,7 @@ func (r *adminRepository) ListComments(ctx context.Context, filter *models.Admin
 		}
 		comments = append(comments, comment)
 	}
-	
+
 	return comments, totalCount, nil
 }
 
@@ -1400,7 +1400,7 @@ func (r *adminRepository) ListBusinesses(ctx context.Context, filter *models.Adm
 	var conditions []string
 	var args []interface{}
 	argIndex := 1
-	
+
 	// Soft-delete handling: status=DELETED → only deleted rows; include_deleted
 	// flag → both live and deleted; otherwise live only.
 	switch {
@@ -1454,24 +1454,24 @@ func (r *adminRepository) ListBusinesses(ctx context.Context, filter *models.Adm
 	whereClause := strings.Join(conditions, " AND ")
 
 	countQuery := fmt.Sprintf(`SELECT COUNT(*) FROM business_profiles b WHERE %s`, whereClause)
-	
+
 	var totalCount int64
 	err := r.db.Pool.QueryRow(ctx, countQuery, args...).Scan(&totalCount)
 	if err != nil {
 		return nil, 0, err
 	}
-	
+
 	limit := 20
 	if filter.Limit > 0 && filter.Limit <= 100 {
 		limit = filter.Limit
 	}
-	
+
 	page := 1
 	if filter.Page > 0 {
 		page = filter.Page
 	}
 	offset := (page - 1) * limit
-	
+
 	query := fmt.Sprintf(`
 		SELECT
 			b.id, b.name, b.description,
@@ -1491,15 +1491,15 @@ func (r *adminRepository) ListBusinesses(ctx context.Context, filter *models.Adm
 		ORDER BY b.created_at DESC
 		LIMIT $%d OFFSET $%d
 	`, whereClause, argIndex, argIndex+1)
-	
+
 	args = append(args, limit, offset)
-	
+
 	rows, err := r.db.Pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer rows.Close()
-	
+
 	var businesses []*models.AdminBusinessResponse
 	for rows.Next() {
 		business := &models.AdminBusinessResponse{}
@@ -1515,7 +1515,7 @@ func (r *adminRepository) ListBusinesses(ctx context.Context, filter *models.Adm
 		}
 		businesses = append(businesses, business)
 	}
-	
+
 	return businesses, totalCount, nil
 }
 
@@ -1789,24 +1789,24 @@ func (r *adminRepository) ListPostReports(ctx context.Context, filter *models.Ad
 	}
 
 	countQuery := fmt.Sprintf(`SELECT COUNT(*) FROM post_reports r WHERE %s`, whereClause)
-	
+
 	var totalCount int64
 	err := r.db.Pool.QueryRow(ctx, countQuery, args...).Scan(&totalCount)
 	if err != nil {
 		return nil, 0, err
 	}
-	
+
 	limit := 20
 	if filter.Limit > 0 && filter.Limit <= 100 {
 		limit = filter.Limit
 	}
-	
+
 	page := 1
 	if filter.Page > 0 {
 		page = filter.Page
 	}
 	offset := (page - 1) * limit
-	
+
 	query := fmt.Sprintf(`
 		SELECT 
 			r.id, r.post_id, p.title,
@@ -1821,15 +1821,15 @@ func (r *adminRepository) ListPostReports(ctx context.Context, filter *models.Ad
 		ORDER BY r.created_at DESC
 		LIMIT $%d OFFSET $%d
 	`, whereClause, argIndex, argIndex+1)
-	
+
 	args = append(args, limit, offset)
-	
+
 	rows, err := r.db.Pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer rows.Close()
-	
+
 	reports := []*models.AdminPostReportResponse{}
 	for rows.Next() {
 		report := &models.AdminPostReportResponse{}
@@ -1844,7 +1844,7 @@ func (r *adminRepository) ListPostReports(ctx context.Context, filter *models.Ad
 		}
 		reports = append(reports, report)
 	}
-	
+
 	return reports, totalCount, nil
 }
 
@@ -1911,24 +1911,24 @@ func (r *adminRepository) ListCommentReports(ctx context.Context, filter *models
 	}
 
 	countQuery := fmt.Sprintf(`SELECT COUNT(*) FROM comment_reports r WHERE %s`, whereClause)
-	
+
 	var totalCount int64
 	err := r.db.Pool.QueryRow(ctx, countQuery, args...).Scan(&totalCount)
 	if err != nil {
 		return nil, 0, err
 	}
-	
+
 	limit := 20
 	if filter.Limit > 0 && filter.Limit <= 100 {
 		limit = filter.Limit
 	}
-	
+
 	page := 1
 	if filter.Page > 0 {
 		page = filter.Page
 	}
 	offset := (page - 1) * limit
-	
+
 	query := fmt.Sprintf(`
 		SELECT 
 			r.id, r.comment_id,
@@ -1947,15 +1947,15 @@ func (r *adminRepository) ListCommentReports(ctx context.Context, filter *models
 		ORDER BY r.created_at DESC
 		LIMIT $%d OFFSET $%d
 	`, whereClause, argIndex, argIndex+1)
-	
+
 	args = append(args, limit, offset)
-	
+
 	rows, err := r.db.Pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer rows.Close()
-	
+
 	reports := []*models.AdminCommentReportResponse{}
 	for rows.Next() {
 		report := &models.AdminCommentReportResponse{}
@@ -1970,7 +1970,7 @@ func (r *adminRepository) ListCommentReports(ctx context.Context, filter *models
 		}
 		reports = append(reports, report)
 	}
-	
+
 	return reports, totalCount, nil
 }
 
@@ -2009,6 +2009,9 @@ func (r *adminRepository) ListUserReports(ctx context.Context, filter *models.Ad
 	var conditions []string
 	var args []interface{}
 	argIndex := 1
+	if filter.ChatMessagesOnly {
+		conditions = append(conditions, "r.message_id IS NOT NULL")
+	}
 
 	if filter.UserID != "" {
 		conditions = append(conditions, fmt.Sprintf("r.reported_user = $%d", argIndex))
@@ -2056,7 +2059,7 @@ func (r *adminRepository) ListUserReports(ctx context.Context, filter *models.Ad
 			COALESCE(rp.first_name || ' ' || rp.last_name, COALESCE(ru.email, '')),
 			r.reported_by_id::text,
 			COALESCE(rb.email, ''),
-			r.reason, r.description, r.resolved, r.created_at
+			r.reason, r.description, r.message_id::text, r.resolved, r.created_at
 		FROM user_reports r
 		LEFT JOIN users ru ON r.reported_user = ru.id
 		LEFT JOIN profiles rp ON ru.id = rp.id
@@ -2067,27 +2070,27 @@ func (r *adminRepository) ListUserReports(ctx context.Context, filter *models.Ad
 	`, whereClause, argIndex, argIndex+1)
 
 	args = append(args, limit, offset)
-	
+
 	rows, err := r.db.Pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer rows.Close()
-	
+
 	reports := []*models.AdminUserReportResponse{}
 	for rows.Next() {
 		report := &models.AdminUserReportResponse{}
 		err := rows.Scan(
 			&report.ID, &report.ReportedUserID, &report.ReportedUserEmail, &report.ReportedUserName,
 			&report.ReporterID, &report.ReporterEmail,
-			&report.Reason, &report.Description, &report.Resolved, &report.CreatedAt,
+			&report.Reason, &report.Description, &report.MessageID, &report.Resolved, &report.CreatedAt,
 		)
 		if err != nil {
 			return nil, 0, err
 		}
 		reports = append(reports, report)
 	}
-	
+
 	return reports, totalCount, nil
 }
 
@@ -2145,24 +2148,24 @@ func (r *adminRepository) ListBusinessReports(ctx context.Context, filter *model
 	}
 
 	countQuery := fmt.Sprintf(`SELECT COUNT(*) FROM business_reports r WHERE %s`, whereClause)
-	
+
 	var totalCount int64
 	err := r.db.Pool.QueryRow(ctx, countQuery, args...).Scan(&totalCount)
 	if err != nil {
 		return nil, 0, err
 	}
-	
+
 	limit := 20
 	if filter.Limit > 0 && filter.Limit <= 100 {
 		limit = filter.Limit
 	}
-	
+
 	page := 1
 	if filter.Page > 0 {
 		page = filter.Page
 	}
 	offset := (page - 1) * limit
-	
+
 	query := fmt.Sprintf(`
 		SELECT 
 			r.id, r.business_id::text,
@@ -2180,15 +2183,15 @@ func (r *adminRepository) ListBusinessReports(ctx context.Context, filter *model
 		ORDER BY r.created_at DESC
 		LIMIT $%d OFFSET $%d
 	`, whereClause, argIndex, argIndex+1)
-	
+
 	args = append(args, limit, offset)
-	
+
 	rows, err := r.db.Pool.Query(ctx, query, args...)
 	if err != nil {
 		return nil, 0, err
 	}
 	defer rows.Close()
-	
+
 	reports := []*models.AdminBusinessReportResponse{}
 	for rows.Next() {
 		report := &models.AdminBusinessReportResponse{}
@@ -2203,7 +2206,7 @@ func (r *adminRepository) ListBusinessReports(ctx context.Context, filter *model
 		}
 		reports = append(reports, report)
 	}
-	
+
 	return reports, totalCount, nil
 }
 

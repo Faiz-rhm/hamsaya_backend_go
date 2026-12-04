@@ -4,24 +4,24 @@ import "time"
 
 // DashboardStats contains aggregate statistics for the admin dashboard
 type DashboardStats struct {
-	TotalUsers         int64 `json:"total_users"`
-	NewUsersToday      int64 `json:"new_users_today"`
-	NewUsersWeek       int64 `json:"new_users_week"`
-	NewUsersMonth      int64 `json:"new_users_month"`
-	SuspendedUsers     int64 `json:"suspended_users"`
-	TotalPosts         int64 `json:"total_posts"`
-	TotalFeedPosts     int64 `json:"total_feed_posts"`
-	TotalEventPosts    int64 `json:"total_event_posts"`
-	TotalSellPosts     int64 `json:"total_sell_posts"`
-	TotalPollPosts     int64 `json:"total_poll_posts"`
-	TotalBusinesses    int64 `json:"total_businesses"`
-	ActiveBusinesses   int64 `json:"active_businesses"`
-	PendingBusinesses  int64 `json:"pending_businesses"`
-	NewBusinessesWeek  int64 `json:"new_businesses_week"`
-	PendingReports     int64 `json:"pending_reports"`
-	ResolvedReports    int64 `json:"resolved_reports"`
-	TotalComments      int64 `json:"total_comments"`
-	TotalLikes         int64 `json:"total_likes"`
+	TotalUsers        int64 `json:"total_users"`
+	NewUsersToday     int64 `json:"new_users_today"`
+	NewUsersWeek      int64 `json:"new_users_week"`
+	NewUsersMonth     int64 `json:"new_users_month"`
+	SuspendedUsers    int64 `json:"suspended_users"`
+	TotalPosts        int64 `json:"total_posts"`
+	TotalFeedPosts    int64 `json:"total_feed_posts"`
+	TotalEventPosts   int64 `json:"total_event_posts"`
+	TotalSellPosts    int64 `json:"total_sell_posts"`
+	TotalPollPosts    int64 `json:"total_poll_posts"`
+	TotalBusinesses   int64 `json:"total_businesses"`
+	ActiveBusinesses  int64 `json:"active_businesses"`
+	PendingBusinesses int64 `json:"pending_businesses"`
+	NewBusinessesWeek int64 `json:"new_businesses_week"`
+	PendingReports    int64 `json:"pending_reports"`
+	ResolvedReports   int64 `json:"resolved_reports"`
+	TotalComments     int64 `json:"total_comments"`
+	TotalLikes        int64 `json:"total_likes"`
 }
 
 // TimeSeriesData represents a data point in time series analytics
@@ -40,9 +40,9 @@ type UserAnalytics struct {
 
 // PostAnalytics contains post activity analytics
 type PostAnalytics struct {
-	PostsOverTime   []TimeSeriesData    `json:"posts_over_time"`
-	PostsByType     []PostTypeCount     `json:"posts_by_type"`
-	TotalPosts      int64               `json:"total_posts"`
+	PostsOverTime []TimeSeriesData `json:"posts_over_time"`
+	PostsByType   []PostTypeCount  `json:"posts_by_type"`
+	TotalPosts    int64            `json:"total_posts"`
 }
 
 // PostTypeCount represents count of posts by type
@@ -75,15 +75,15 @@ type AdminProvinceUserCount struct {
 // labels: 24h, 7d, 30d, 90d, all.
 type AdminRevenueSummary struct {
 	Period           string `json:"period"`
-	TopupRevenue     int64  `json:"topup_revenue"`      // sum(amount) where type='TOPUP' (positive)
-	PurchaseRevenue  int64  `json:"purchase_revenue"`   // sum(amount) where type='PURCHASE' (positive)
-	BoostSpend       int64  `json:"boost_spend"`        // sum(-amount) where type='BOOST_SPEND'
-	AdSpend          int64  `json:"ad_spend"`           // sum(-amount) where type='AD_SPEND'
-	Refunds          int64  `json:"refunds"`            // sum(-amount) where type='REFUND' (negative => positive)
-	PromoCost        int64  `json:"promo_cost"`         // sum(amount) where type='PROMO' (free credits granted)
-	GrossRevenue     int64  `json:"gross_revenue"`      // TopupRevenue + PurchaseRevenue
-	NetRevenue       int64  `json:"net_revenue"`        // Gross - Refunds (Promo is operational cost, not refund)
-	InCirculation    int64  `json:"in_circulation"`     // sum across all credit_balances rows
+	TopupRevenue     int64  `json:"topup_revenue"`    // sum(amount) where type='TOPUP' (positive)
+	PurchaseRevenue  int64  `json:"purchase_revenue"` // sum(amount) where type='PURCHASE' (positive)
+	BoostSpend       int64  `json:"boost_spend"`      // sum(-amount) where type='BOOST_SPEND'
+	AdSpend          int64  `json:"ad_spend"`         // sum(-amount) where type='AD_SPEND'
+	Refunds          int64  `json:"refunds"`          // sum(-amount) where type='REFUND' (negative => positive)
+	PromoCost        int64  `json:"promo_cost"`       // sum(amount) where type='PROMO' (free credits granted)
+	GrossRevenue     int64  `json:"gross_revenue"`    // TopupRevenue + PurchaseRevenue
+	NetRevenue       int64  `json:"net_revenue"`      // Gross - Refunds (Promo is operational cost, not refund)
+	InCirculation    int64  `json:"in_circulation"`   // sum across all credit_balances rows
 	TransactionCount int64  `json:"transaction_count"`
 }
 
@@ -106,44 +106,44 @@ type AdminTopContentItem struct {
 
 // AdminUserFilter contains filters for listing users in admin panel
 type AdminUserFilter struct {
-	Search   string   `form:"search"`
-	Role     string   `form:"role"`
-	Status   string   `form:"status"`
-	Province string   `form:"province"`
-	SortBy   string   `form:"sort_by"`
-	SortDir  string   `form:"sort_dir"`
-	Page     int      `form:"page"`
-	Limit    int      `form:"limit"`
+	Search   string `form:"search"`
+	Role     string `form:"role"`
+	Status   string `form:"status"`
+	Province string `form:"province"`
+	SortBy   string `form:"sort_by"`
+	SortDir  string `form:"sort_dir"`
+	Page     int    `form:"page"`
+	Limit    int    `form:"limit"`
 }
 
 // AdminUserResponse is the user data returned in admin API
 type AdminUserResponse struct {
-	ID            string     `json:"id"`
-	Email         string     `json:"email"`
-	Phone         *string    `json:"phone,omitempty"`
-	EmailVerified bool       `json:"email_verified"`
-	MFAEnabled    bool       `json:"mfa_enabled"`
-	Role          UserRole   `json:"role"`
-	FirstName     *string    `json:"first_name,omitempty"`
-	LastName      *string    `json:"last_name,omitempty"`
-	Avatar        *Photo     `json:"avatar,omitempty"`
-	Cover         *Photo     `json:"cover,omitempty"`
-	Country       *string    `json:"country,omitempty"`
-	Province      *string    `json:"province,omitempty"`
-	District      *string    `json:"district,omitempty"`
-	Neighborhood  *string    `json:"neighborhood,omitempty"`
-	Latitude      *float64   `json:"latitude,omitempty"`
-	Longitude     *float64   `json:"longitude,omitempty"`
-	IsComplete    bool       `json:"is_complete"`
-	OAuthProvider *string    `json:"oauth_provider,omitempty"`
-	IsSuspended   bool       `json:"is_suspended"`
-	LockedUntil   *time.Time `json:"locked_until,omitempty"`
-	LastLoginAt   *time.Time `json:"last_login_at,omitempty"`
-	CreatedAt      time.Time `json:"created_at"`
-	PostsCount     int64     `json:"posts_count"`
-	FollowersCount int64     `json:"followers_count"`
-	FollowingCount int64     `json:"following_count"`
-	CustomRoleName string    `json:"custom_role_name,omitempty"`
+	ID             string     `json:"id"`
+	Email          string     `json:"email"`
+	Phone          *string    `json:"phone,omitempty"`
+	EmailVerified  bool       `json:"email_verified"`
+	MFAEnabled     bool       `json:"mfa_enabled"`
+	Role           UserRole   `json:"role"`
+	FirstName      *string    `json:"first_name,omitempty"`
+	LastName       *string    `json:"last_name,omitempty"`
+	Avatar         *Photo     `json:"avatar,omitempty"`
+	Cover          *Photo     `json:"cover,omitempty"`
+	Country        *string    `json:"country,omitempty"`
+	Province       *string    `json:"province,omitempty"`
+	District       *string    `json:"district,omitempty"`
+	Neighborhood   *string    `json:"neighborhood,omitempty"`
+	Latitude       *float64   `json:"latitude,omitempty"`
+	Longitude      *float64   `json:"longitude,omitempty"`
+	IsComplete     bool       `json:"is_complete"`
+	OAuthProvider  *string    `json:"oauth_provider,omitempty"`
+	IsSuspended    bool       `json:"is_suspended"`
+	LockedUntil    *time.Time `json:"locked_until,omitempty"`
+	LastLoginAt    *time.Time `json:"last_login_at,omitempty"`
+	CreatedAt      time.Time  `json:"created_at"`
+	PostsCount     int64      `json:"posts_count"`
+	FollowersCount int64      `json:"followers_count"`
+	FollowingCount int64      `json:"following_count"`
+	CustomRoleName string     `json:"custom_role_name,omitempty"`
 	// LastPlatform is the OS of the user's most recent session ("iOS",
 	// "Android", "Web"), derived from the session device_info/user_agent.
 	// nil when the user has no sessions or the platform can't be inferred.
@@ -153,59 +153,59 @@ type AdminUserResponse struct {
 // AdminUserDetailResponse is the full user detail returned in admin API
 type AdminUserDetailResponse struct {
 	AdminUserResponse
-	Bio            *string                  `json:"bio,omitempty"`
-	BusinessCount  int64                    `json:"business_count"`
-	RecentPosts    []AdminPostResponse      `json:"recent_posts"`
-	Businesses     []AdminBusinessResponse  `json:"businesses"`
+	Bio           *string                 `json:"bio,omitempty"`
+	BusinessCount int64                   `json:"business_count"`
+	RecentPosts   []AdminPostResponse     `json:"recent_posts"`
+	Businesses    []AdminBusinessResponse `json:"businesses"`
 }
 
 // AdminPostFilter contains filters for listing posts in admin panel
 type AdminPostFilter struct {
-	Search    string `form:"search"`
-	Type      string `form:"type"`
-	Status    string `form:"status"`
-	UserID    string `form:"user_id"`
-	Reported  bool   `form:"reported"`
-	SortBy    string `form:"sort_by"`
-	SortDir   string `form:"sort_dir"`
-	Page      int    `form:"page"`
-	Limit     int    `form:"limit"`
+	Search   string `form:"search"`
+	Type     string `form:"type"`
+	Status   string `form:"status"`
+	UserID   string `form:"user_id"`
+	Reported bool   `form:"reported"`
+	SortBy   string `form:"sort_by"`
+	SortDir  string `form:"sort_dir"`
+	Page     int    `form:"page"`
+	Limit    int    `form:"limit"`
 }
 
 // AdminPostResponse is the post data returned in admin API
 type AdminPostResponse struct {
-	ID            string     `json:"id"`
-	Type          string     `json:"type"`
-	Title         *string    `json:"title,omitempty"`
-	Description   *string    `json:"description,omitempty"`
-	Status        string     `json:"status"`
-	AuthorID      string     `json:"author_id"`
-	AuthorEmail   string     `json:"author_email"`
-	AuthorName    string     `json:"author_name"`
-	TotalLikes    int64      `json:"total_likes"`
-	TotalComments int64      `json:"total_comments"`
-	TotalShares   int64      `json:"total_shares"`
-	ReportCount   int64      `json:"report_count"`
-	CreatedAt     time.Time  `json:"created_at"`
-	UpdatedAt     time.Time  `json:"updated_at"`
+	ID            string    `json:"id"`
+	Type          string    `json:"type"`
+	Title         *string   `json:"title,omitempty"`
+	Description   *string   `json:"description,omitempty"`
+	Status        string    `json:"status"`
+	AuthorID      string    `json:"author_id"`
+	AuthorEmail   string    `json:"author_email"`
+	AuthorName    string    `json:"author_name"`
+	TotalLikes    int64     `json:"total_likes"`
+	TotalComments int64     `json:"total_comments"`
+	TotalShares   int64     `json:"total_shares"`
+	ReportCount   int64     `json:"report_count"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }
 
 // AdminPostDetailResponse is the full post detail returned in admin API
 type AdminPostDetailResponse struct {
-	ID            string                    `json:"id"`
-	Type          string                    `json:"type"`
-	Title         *string                   `json:"title,omitempty"`
-	Description   *string                   `json:"description,omitempty"`
-	Status        string                    `json:"status"`
-	Visibility    string                    `json:"visibility"`
-	AuthorID      string                    `json:"author_id"`
-	AuthorEmail   string                    `json:"author_email"`
-	AuthorName    string                    `json:"author_name"`
-	AuthorAvatar  *Photo                    `json:"author_avatar,omitempty"`
-	BusinessID    *string                   `json:"business_id,omitempty"`
-	BusinessName  *string                   `json:"business_name,omitempty"`
-	CategoryID    *string                   `json:"category_id,omitempty"`
-	CategoryName  *string                   `json:"category_name,omitempty"`
+	ID           string  `json:"id"`
+	Type         string  `json:"type"`
+	Title        *string `json:"title,omitempty"`
+	Description  *string `json:"description,omitempty"`
+	Status       string  `json:"status"`
+	Visibility   string  `json:"visibility"`
+	AuthorID     string  `json:"author_id"`
+	AuthorEmail  string  `json:"author_email"`
+	AuthorName   string  `json:"author_name"`
+	AuthorAvatar *Photo  `json:"author_avatar,omitempty"`
+	BusinessID   *string `json:"business_id,omitempty"`
+	BusinessName *string `json:"business_name,omitempty"`
+	CategoryID   *string `json:"category_id,omitempty"`
+	CategoryName *string `json:"category_name,omitempty"`
 
 	// Sell-specific
 	Currency   *string  `json:"currency,omitempty"`
@@ -249,17 +249,17 @@ type AdminPostDetailResponse struct {
 
 // AdminPostCommentResponse is a comment with its replies for the admin post detail
 type AdminPostCommentResponse struct {
-	ID          string                     `json:"id"`
-	Text        string                     `json:"text"`
-	AuthorID    string                     `json:"author_id"`
-	AuthorEmail string                     `json:"author_email"`
-	AuthorName  string                     `json:"author_name"`
-	AuthorAvatar *Photo                    `json:"author_avatar,omitempty"`
-	TotalLikes  int64                      `json:"total_likes"`
-	TotalReplies int64                     `json:"total_replies"`
-	ReportCount int64                      `json:"report_count"`
-	Replies     []AdminPostCommentResponse `json:"replies"`
-	CreatedAt   time.Time                  `json:"created_at"`
+	ID           string                     `json:"id"`
+	Text         string                     `json:"text"`
+	AuthorID     string                     `json:"author_id"`
+	AuthorEmail  string                     `json:"author_email"`
+	AuthorName   string                     `json:"author_name"`
+	AuthorAvatar *Photo                     `json:"author_avatar,omitempty"`
+	TotalLikes   int64                      `json:"total_likes"`
+	TotalReplies int64                      `json:"total_replies"`
+	ReportCount  int64                      `json:"report_count"`
+	Replies      []AdminPostCommentResponse `json:"replies"`
+	CreatedAt    time.Time                  `json:"created_at"`
 }
 
 // AdminCommentFilter contains filters for listing comments in admin panel
@@ -297,18 +297,18 @@ type AdminCommentDetailResponse struct {
 
 // AdminBusinessFilter contains filters for listing businesses in admin panel
 type AdminBusinessFilter struct {
-	Search          string `form:"search"`
-	Status          string `form:"status"`
-	Category        string `form:"category"`
-	Province        string `form:"province"`
-	SortBy          string `form:"sort_by"`
-	SortDir         string `form:"sort_dir"`
+	Search   string `form:"search"`
+	Status   string `form:"status"`
+	Category string `form:"category"`
+	Province string `form:"province"`
+	SortBy   string `form:"sort_by"`
+	SortDir  string `form:"sort_dir"`
 	// IncludeDeleted, when true, returns soft-deleted rows alongside live ones.
 	// When false (default) only live rows are returned.
 	// Status="DELETED" implies deleted-only and overrides this flag.
-	IncludeDeleted  bool   `form:"include_deleted"`
-	Page            int    `form:"page"`
-	Limit           int    `form:"limit"`
+	IncludeDeleted bool `form:"include_deleted"`
+	Page           int  `form:"page"`
+	Limit          int  `form:"limit"`
 }
 
 // AdminBusinessResponse is the business data returned in admin API
@@ -330,40 +330,40 @@ type AdminBusinessResponse struct {
 
 // AdminBusinessDetailResponse is the full business detail returned in admin API
 type AdminBusinessDetailResponse struct {
-	ID             string                 `json:"id"`
-	Name           string                 `json:"name"`
-	LicenseNo      *string                `json:"license_no,omitempty"`
-	Description    *string                `json:"description,omitempty"`
-	Address        *string                `json:"address,omitempty"`
-	PhoneNumber    *string                `json:"phone_number,omitempty"`
-	Email          *string                `json:"email,omitempty"`
-	Website        *string                `json:"website,omitempty"`
-	Avatar         *Photo                 `json:"avatar,omitempty"`
-	AvatarColor    *string                `json:"avatar_color,omitempty"`
-	Cover          *Photo                 `json:"cover,omitempty"`
-	Status         string                 `json:"status"`
-	AdditionalInfo *string                `json:"additional_info,omitempty"`
-	Country        *string                `json:"country,omitempty"`
-	Province       *string                `json:"province,omitempty"`
-	District       *string                `json:"district,omitempty"`
-	Neighborhood   *string                `json:"neighborhood,omitempty"`
-	Latitude       *float64               `json:"latitude,omitempty"`
-	Longitude      *float64               `json:"longitude,omitempty"`
-	ShowLocation   bool                   `json:"show_location"`
-	OwnerID        string                 `json:"owner_id"`
-	OwnerEmail     string                 `json:"owner_email"`
-	OwnerName      string                 `json:"owner_name"`
-	OwnerAvatar    *Photo                 `json:"owner_avatar,omitempty"`
-	TotalFollow    int64                  `json:"total_follow"`
-	TotalViews     int64                  `json:"total_views"`
-	TotalPosts     int64                  `json:"total_posts"`
-	ReportCount    int64                  `json:"report_count"`
-	Hours          []AdminBusinessHour    `json:"hours"`
-	Categories     []string               `json:"categories"`
-	Gallery        []AttachmentResponse   `json:"gallery"`
-	RecentPosts    []AdminPostResponse    `json:"recent_posts"`
-	CreatedAt      time.Time              `json:"created_at"`
-	UpdatedAt      time.Time              `json:"updated_at"`
+	ID             string               `json:"id"`
+	Name           string               `json:"name"`
+	LicenseNo      *string              `json:"license_no,omitempty"`
+	Description    *string              `json:"description,omitempty"`
+	Address        *string              `json:"address,omitempty"`
+	PhoneNumber    *string              `json:"phone_number,omitempty"`
+	Email          *string              `json:"email,omitempty"`
+	Website        *string              `json:"website,omitempty"`
+	Avatar         *Photo               `json:"avatar,omitempty"`
+	AvatarColor    *string              `json:"avatar_color,omitempty"`
+	Cover          *Photo               `json:"cover,omitempty"`
+	Status         string               `json:"status"`
+	AdditionalInfo *string              `json:"additional_info,omitempty"`
+	Country        *string              `json:"country,omitempty"`
+	Province       *string              `json:"province,omitempty"`
+	District       *string              `json:"district,omitempty"`
+	Neighborhood   *string              `json:"neighborhood,omitempty"`
+	Latitude       *float64             `json:"latitude,omitempty"`
+	Longitude      *float64             `json:"longitude,omitempty"`
+	ShowLocation   bool                 `json:"show_location"`
+	OwnerID        string               `json:"owner_id"`
+	OwnerEmail     string               `json:"owner_email"`
+	OwnerName      string               `json:"owner_name"`
+	OwnerAvatar    *Photo               `json:"owner_avatar,omitempty"`
+	TotalFollow    int64                `json:"total_follow"`
+	TotalViews     int64                `json:"total_views"`
+	TotalPosts     int64                `json:"total_posts"`
+	ReportCount    int64                `json:"report_count"`
+	Hours          []AdminBusinessHour  `json:"hours"`
+	Categories     []string             `json:"categories"`
+	Gallery        []AttachmentResponse `json:"gallery"`
+	RecentPosts    []AdminPostResponse  `json:"recent_posts"`
+	CreatedAt      time.Time            `json:"created_at"`
+	UpdatedAt      time.Time            `json:"updated_at"`
 }
 
 // AdminBusinessHour represents business hours for a day
@@ -389,9 +389,10 @@ type AdminReportFilter struct {
 	// Triage filters surfaced by the admin panel — date range + free-text
 	// reason match. From/To accept ISO8601 (YYYY-MM-DD); Reason is a
 	// case-insensitive substring match against the reason column.
-	From   string `form:"from"`
-	To     string `form:"to"`
-	Reason string `form:"reason"`
+	From             string `form:"from"`
+	To               string `form:"to"`
+	Reason           string `form:"reason"`
+	ChatMessagesOnly bool   `form:"chat_messages_only"`
 }
 
 // AdminPostReportResponse is the post report data for admin API
@@ -438,6 +439,7 @@ type AdminUserReportResponse struct {
 	ReporterEmail         string    `json:"reporter_email"`
 	Reason                string    `json:"reason"`
 	Description           *string   `json:"description,omitempty"`
+	MessageID             *string   `json:"message_id,omitempty"`
 	Resolved              bool      `json:"resolved"`
 	CreatedAt             time.Time `json:"created_at"`
 }
@@ -551,19 +553,19 @@ type BroadcastHistoryItem struct {
 
 // AdminFeedbackResponse is user feedback for admin list
 type AdminFeedbackResponse struct {
-	ID          string     `json:"id"`
-	UserID      string     `json:"user_id"`
-	UserEmail   string     `json:"user_email"`
-	Rating      int        `json:"rating"`
-	Type        string     `json:"type"`
-	Message     string     `json:"message"`
-	AppVersion  *string    `json:"app_version,omitempty"`
-	DeviceInfo  *string    `json:"device_info,omitempty"`
-	Status      string     `json:"status"`
-	ResolvedBy  *string    `json:"resolved_by,omitempty"`
-	ResolvedAt  *time.Time `json:"resolved_at,omitempty"`
-	AdminNotes  *string    `json:"admin_notes,omitempty"`
-	CreatedAt   time.Time  `json:"created_at"`
+	ID         string     `json:"id"`
+	UserID     string     `json:"user_id"`
+	UserEmail  string     `json:"user_email"`
+	Rating     int        `json:"rating"`
+	Type       string     `json:"type"`
+	Message    string     `json:"message"`
+	AppVersion *string    `json:"app_version,omitempty"`
+	DeviceInfo *string    `json:"device_info,omitempty"`
+	Status     string     `json:"status"`
+	ResolvedBy *string    `json:"resolved_by,omitempty"`
+	ResolvedAt *time.Time `json:"resolved_at,omitempty"`
+	AdminNotes *string    `json:"admin_notes,omitempty"`
+	CreatedAt  time.Time  `json:"created_at"`
 }
 
 // AdminFeedbackFilter is filter for listing feedback
@@ -574,16 +576,15 @@ type AdminFeedbackFilter struct {
 	Status string `form:"status"` // OPEN, REVIEWING, RESOLVED or empty for all
 }
 
-
 // BusinessAnalytics contains business growth and engagement analytics
 type BusinessAnalytics struct {
-	NewBusinessesOverTime []TimeSeriesData  `json:"new_businesses_over_time"`
+	NewBusinessesOverTime []TimeSeriesData   `json:"new_businesses_over_time"`
 	TopByViews            []BusinessRankItem `json:"top_by_views"`
 	TopByFollowers        []BusinessRankItem `json:"top_by_followers"`
-	TotalBusinesses       int64             `json:"total_businesses"`
-	ActiveBusinesses      int64             `json:"active_businesses"`
-	PendingBusinesses     int64             `json:"pending_businesses"`
-	NewBusinessesInPeriod int64             `json:"new_businesses_in_period"`
+	TotalBusinesses       int64              `json:"total_businesses"`
+	ActiveBusinesses      int64              `json:"active_businesses"`
+	PendingBusinesses     int64              `json:"pending_businesses"`
+	NewBusinessesInPeriod int64              `json:"new_businesses_in_period"`
 }
 
 // BusinessRankItem represents a business in a ranked list

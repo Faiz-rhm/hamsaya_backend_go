@@ -437,6 +437,7 @@ func main() {
 
 	deletionRequestService := services.NewDeletionRequestService(db, logger)
 	deletionRequestHandler := handlers.NewDeletionRequestHandler(deletionRequestService, adminService, logger)
+	savedSearchAdminHandler := handlers.NewSavedSearchAdminHandler(db, logger)
 
 	automodHandler := handlers.NewAutomodHandler(automodService, adminService, logger)
 
@@ -847,6 +848,7 @@ func main() {
 			admin.GET("/analytics/posts", adminOnly, adminHandler.GetPostAnalytics)
 			admin.GET("/analytics/engagement", adminOnly, adminHandler.GetEngagementAnalytics)
 			admin.GET("/analytics/businesses", adminOnly, adminHandler.GetBusinessAnalytics)
+			admin.GET("/analytics/saved-search-alerts", adminOnly, savedSearchAdminHandler.Stats)
 			admin.GET("/revenue", adminOnly, adminHandler.GetRevenueSummary)
 			admin.GET("/top-content", adminHandler.GetTopContent)
 
