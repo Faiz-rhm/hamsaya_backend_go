@@ -84,11 +84,11 @@ func TestOAuthService_VerifyAppleToken_Success(t *testing.T) {
 	srv := newJWKSServer(t, k)
 	defer srv.Close()
 	svc := newAppleTestService(t, srv.URL)
-	svc.cfg.OAuth.Apple.WebClientID = "af.hamsaya.web.test"
+	svc.cfg.OAuth.Apple.WebClientID = "af.hamsaya.web"
 
-	for _, audience := range []string{"af.hamsaya", "af.hamsaya.web.test"} {
+	for _, audience := range []string{"af.hamsaya", "af.hamsaya.web"} {
 		t.Run(audience, func(t *testing.T) {
-			tokenStr := signAppleToken(t, k, jwt.MapClaims{
+			claims := jwt.MapClaims{
 				"iss":            "https://appleid.apple.com",
 				"aud":            audience,
 				"sub":            "001234.abcd5678",
@@ -96,9 +96,15 @@ func TestOAuthService_VerifyAppleToken_Success(t *testing.T) {
 				"email_verified": "true",
 				"exp":            time.Now().Add(5 * time.Minute).Unix(),
 				"iat":            time.Now().Unix(),
-			})
+			}
+			expectedNonce := ""
+			if audience == "af.hamsaya.web" {
+				claims["nonce"] = "web-session-nonce"
+				expectedNonce = "web-session-nonce"
+			}
+			tokenStr := signAppleToken(t, k, claims)
 
-			info, err := svc.VerifyAppleToken(context.Background(), tokenStr)
+			info, err := svc.VerifyAppleToken(context.Background(), tokenStr, expectedNonce)
 			require.NoError(t, err)
 			require.NotNil(t, info)
 			assert.Equal(t, "001234.abcd5678", info.ProviderUserID)
@@ -114,7 +120,7 @@ func TestOAuthService_VerifyAppleToken_WrongAudience(t *testing.T) {
 	srv := newJWKSServer(t, k)
 	defer srv.Close()
 	svc := newAppleTestService(t, srv.URL)
-	svc.cfg.OAuth.Apple.WebClientID = "af.hamsaya.web.test"
+	svc.cfg.OAuth.Apple.WebClientID = "af.hamsaya.web"
 
 	tokenStr := signAppleToken(t, k, jwt.MapClaims{
 		"iss": "https://appleid.apple.com",
@@ -123,8 +129,27 @@ func TestOAuthService_VerifyAppleToken_WrongAudience(t *testing.T) {
 		"exp": time.Now().Add(5 * time.Minute).Unix(),
 	})
 
-	_, err := svc.VerifyAppleToken(context.Background(), tokenStr)
+	_, err := svc.VerifyAppleToken(context.Background(), tokenStr, "")
 	require.Error(t, err)
+}
+
+func TestOAuthService_VerifyAppleToken_WebRequiresMatchingNonce(t *testing.T) {
+	k := generateJWKSTestKey(t, "kid-1")
+	srv := newJWKSServer(t, k)
+	defer srv.Close()
+	svc := newAppleTestService(t, srv.URL)
+	svc.cfg.OAuth.Apple.WebClientID = "af.hamsaya.web"
+	tokenStr := signAppleToken(t, k, jwt.MapClaims{
+		"iss": "https://appleid.apple.com", "aud": "af.hamsaya.web", "sub": "apple-user",
+		"nonce": "expected-nonce", "exp": time.Now().Add(5 * time.Minute).Unix(),
+	})
+
+	for _, nonce := range []string{"", "different-nonce"} {
+		_, err := svc.VerifyAppleToken(context.Background(), tokenStr, nonce)
+		require.Error(t, err)
+	}
+	_, err := svc.VerifyAppleToken(context.Background(), tokenStr, "expected-nonce")
+	require.NoError(t, err)
 }
 
 func TestOAuthService_VerifyAppleToken_Expired(t *testing.T) {
@@ -140,7 +165,7 @@ func TestOAuthService_VerifyAppleToken_Expired(t *testing.T) {
 		"exp": time.Now().Add(-5 * time.Minute).Unix(),
 	})
 
-	_, err := svc.VerifyAppleToken(context.Background(), tokenStr)
+	_, err := svc.VerifyAppleToken(context.Background(), tokenStr, "")
 	require.Error(t, err)
 }
 
@@ -158,7 +183,7 @@ func TestOAuthService_VerifyAppleToken_UnknownKid(t *testing.T) {
 		"exp": time.Now().Add(5 * time.Minute).Unix(),
 	})
 
-	_, err := svc.VerifyAppleToken(context.Background(), tokenStr)
+	_, err := svc.VerifyAppleToken(context.Background(), tokenStr, "")
 	require.Error(t, err)
 }
 

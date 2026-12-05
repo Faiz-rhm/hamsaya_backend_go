@@ -54,6 +54,7 @@ type FacebookOAuthRequest struct {
 // later logins these are absent and we keep the name we already stored.
 type AppleOAuthRequest struct {
 	IDToken    string  `json:"id_token" validate:"required"`
+	Nonce      string  `json:"nonce,omitempty"`
 	FirstName  *string `json:"first_name,omitempty"`
 	LastName   *string `json:"last_name,omitempty"`
 	DeviceInfo *string `json:"device_info,omitempty"`
@@ -279,7 +280,7 @@ func (h *OAuthHandler) AppleOAuth(c *gin.Context) {
 	}
 
 	// Verify Apple token and get user info
-	oauthInfo, err := h.oauthService.VerifyAppleToken(c.Request.Context(), req.IDToken)
+	oauthInfo, err := h.oauthService.VerifyAppleToken(c.Request.Context(), req.IDToken, req.Nonce)
 	if err != nil {
 		h.handleError(c, err)
 		return

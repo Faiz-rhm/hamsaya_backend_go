@@ -38,7 +38,7 @@ func TestOAuthService_AuthenticateWithOAuth(t *testing.T) {
 		isNewUser     bool
 	}{
 		{
-			name: "empty email with no provider id errors",
+			name:       "empty email with no provider id errors",
 			setupMocks: func(_ *mocks.MockUserRepository) {},
 			oauthInfo: &OAuthUserInfo{
 				ProviderUserID: "",
@@ -220,7 +220,7 @@ func TestOAuthService_VerifyAppleToken(t *testing.T) {
 		// Default fixture leaves Apple config empty.
 		svc := newTestOAuthService(userRepo)
 
-		_, err := svc.VerifyAppleToken(context.Background(), "any-token")
+		_, err := svc.VerifyAppleToken(context.Background(), "any-token", "")
 		require.Error(t, err)
 		assert.Contains(t, strings.ToLower(err.Error()), "apple_client_id")
 	})
@@ -234,7 +234,7 @@ func TestOAuthService_VerifyAppleToken(t *testing.T) {
 		}
 		svc := NewOAuthService(cfg, userRepo, zap.NewNop())
 
-		_, err := svc.VerifyAppleToken(context.Background(), "not-a-jwt")
+		_, err := svc.VerifyAppleToken(context.Background(), "not-a-jwt", "")
 		require.Error(t, err)
 		assert.Contains(t, strings.ToLower(err.Error()), "invalid apple identity token")
 	})

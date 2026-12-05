@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -173,7 +174,7 @@ func (s *OAuthService) VerifyGoogleToken(ctx context.Context, idToken string) (*
 //  3. Verify the RS256 signature using that key.
 //  4. Validate `iss`, `aud`, and `exp` claims.
 //  5. Extract `sub`, `email`, `email_verified`.
-func (s *OAuthService) VerifyAppleToken(ctx context.Context, idToken string) (*OAuthUserInfo, error) {
+func (s *OAuthService) VerifyAppleToken(ctx context.Context, idToken, expectedNonce string) (*OAuthUserInfo, error) {
 	apple := s.cfg.OAuth.Apple
 	audiences := oauthAudiences(apple.ClientID, apple.WebClientID)
 	if len(audiences) == 0 {
@@ -217,6 +218,12 @@ func (s *OAuthService) VerifyAppleToken(ctx context.Context, idToken string) (*O
 	if !ok || !token.Valid {
 		return nil, utils.NewUnauthorizedError("Invalid Apple identity token claims", nil)
 	}
+	if apple.WebClientID != "" && appleTokenHasAudience(claims, apple.WebClientID) {
+		tokenNonce, _ := claims["nonce"].(string)
+		if expectedNonce == "" || subtle.ConstantTimeCompare([]byte(tokenNonce), []byte(expectedNonce)) != 1 {
+			return nil, utils.NewUnauthorizedError("Invalid Apple identity token nonce", nil)
+		}
+	}
 
 	sub, _ := claims["sub"].(string)
 	if sub == "" {
@@ -249,6 +256,20 @@ func (s *OAuthService) VerifyAppleToken(ctx context.Context, idToken string) (*O
 		IsPrivateEmail: isPrivateEmail,
 		Provider:       "apple",
 	}, nil
+}
+
+func appleTokenHasAudience(claims jwt.MapClaims, expected string) bool {
+	switch audience := claims["aud"].(type) {
+	case string:
+		return audience == expected
+	case []interface{}:
+		for _, value := range audience {
+			if value == expected {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // VerifyFacebookToken verifies a Facebook access token and returns user info.
