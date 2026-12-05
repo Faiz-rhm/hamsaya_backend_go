@@ -353,8 +353,6 @@ func (h *OAuthHandler) AppleOAuth(c *gin.Context) {
 	}
 
 	h.logger.Info("Apple OAuth successful",
-		zap.String("user_id", user.ID),
-		zap.String("email", user.Email),
 		zap.Bool("new_user", isNewUser),
 	)
 

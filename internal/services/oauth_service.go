@@ -195,8 +195,8 @@ func (s *OAuthService) VerifyAppleToken(ctx context.Context, idToken string) (*O
 		return s.appleKeys.publicKey(ctx, kid)
 	})
 	if err != nil {
-		// Decode-only parse so we can log the actual `aud`/`iss` claims when
-		// strict verification fails — easier than hex-dumping the JWT.
+		// Decode-only parse permits safe diagnostics without logging stable user
+		// identifiers or any token contents.
 		debugParser := jwt.NewParser(jwt.WithoutClaimsValidation())
 		if dbg, _, dbgErr := debugParser.ParseUnverified(idToken, jwt.MapClaims{}); dbgErr == nil {
 			if dbgClaims, ok := dbg.Claims.(jwt.MapClaims); ok {
@@ -204,7 +204,6 @@ func (s *OAuthService) VerifyAppleToken(ctx context.Context, idToken string) (*O
 					zap.Error(err),
 					zap.Any("aud", dbgClaims["aud"]),
 					zap.Any("iss", dbgClaims["iss"]),
-					zap.Any("sub", dbgClaims["sub"]),
 				)
 			} else {
 				s.logger.Warn("Apple token verification failed", zap.Error(err))
@@ -241,11 +240,7 @@ func (s *OAuthService) VerifyAppleToken(ctx context.Context, idToken string) (*O
 		isPrivateEmail = v == "true"
 	}
 
-	s.logger.Info("Apple token verified",
-		zap.String("sub", sub),
-		zap.String("email", email),
-		zap.Bool("is_private_email", isPrivateEmail),
-	)
+	s.logger.Info("Apple token verified")
 
 	return &OAuthUserInfo{
 		ProviderUserID: sub,
