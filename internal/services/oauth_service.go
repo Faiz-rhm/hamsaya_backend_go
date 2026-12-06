@@ -478,11 +478,16 @@ func (s *OAuthService) AuthenticateWithOAuth(ctx context.Context, oauthInfo *OAu
 		}
 
 		if existingUser.OAuthProvider == nil {
-			// User exists with password - could implement account linking here
-			return nil, nil, false, utils.NewConflictError(
-				"This email is already registered with a password. Please login with your password.",
-				nil,
-			)
+			// A provider-verified email proves control of the email address already
+			// attached to this password account. Allow sign-in without replacing the
+			// password or persisting a provider link (users may use multiple social
+			// providers, and can still sign in with their password).
+			if !oauthInfo.EmailVerified {
+				return nil, nil, false, utils.NewConflictError(
+					"This email is already registered with a password. Use a social account with a verified matching email.",
+					nil,
+				)
+			}
 		}
 
 		// Update last login

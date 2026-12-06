@@ -123,6 +123,24 @@ func TestOAuthService_AuthenticateWithOAuth(t *testing.T) {
 			setupMocks: func(userRepo *mocks.MockUserRepository) {
 				user := testutil.CreateTestUser("user-1", "test@example.com")
 				user.OAuthProvider = nil // password user
+				profile := testutil.CreateTestProfile("user-1", "Test", "User")
+				userRepo.On("GetByEmail", mock.Anything, "test@example.com").Return(user, nil)
+				userRepo.On("UpdateLastLogin", mock.Anything, "user-1").Return(nil)
+				userRepo.On("GetProfileByUserID", mock.Anything, "user-1").Return(profile, nil)
+			},
+			oauthInfo: &OAuthUserInfo{
+				ProviderUserID: "google-123",
+				Email:          "test@example.com",
+				EmailVerified:  true,
+				Provider:       "google",
+			},
+			isNewUser: false,
+		},
+		{
+			name: "password account rejects unverified social email",
+			setupMocks: func(userRepo *mocks.MockUserRepository) {
+				user := testutil.CreateTestUser("user-1", "test@example.com")
+				user.OAuthProvider = nil
 				userRepo.On("GetByEmail", mock.Anything, "test@example.com").Return(user, nil)
 			},
 			oauthInfo: &OAuthUserInfo{
@@ -130,7 +148,7 @@ func TestOAuthService_AuthenticateWithOAuth(t *testing.T) {
 				Email:          "test@example.com",
 				Provider:       "google",
 			},
-			expectedError: "already registered with a password",
+			expectedError: "verified matching email",
 		},
 		{
 			name: "new user registration",
