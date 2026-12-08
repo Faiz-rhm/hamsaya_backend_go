@@ -20,6 +20,7 @@ RUN CGO_ENABLED=1 GOOS=linux go build -mod=mod -a -o /out/seed-admin       ./cmd
 RUN CGO_ENABLED=0 GOOS=linux go build -mod=mod -a -o /out/migrate          ./cmd/migrate
 RUN CGO_ENABLED=0 GOOS=linux go build -mod=mod -a -o /out/db-reset         ./cmd/db-reset
 RUN CGO_ENABLED=0 GOOS=linux go build -mod=mod -a -o /out/backfill-notifications ./cmd/backfill-notifications
+RUN CGO_ENABLED=0 GOOS=linux go build -mod=mod -a -o /out/backfill-post-slugs ./cmd/backfill-post-slugs
 
 # Final stage
 FROM alpine:latest
@@ -50,6 +51,7 @@ COPY --from=builder --chown=app:app /out/seed-demo               ./seed-demo
 COPY --from=builder --chown=app:app /out/seed-admin              ./seed-admin
 COPY --from=builder --chown=app:app /out/db-reset                ./db-reset
 COPY --from=builder --chown=app:app /out/backfill-notifications  ./backfill-notifications
+COPY --from=builder --chown=app:app /out/backfill-post-slugs     ./backfill-post-slugs
 
 # Migrations + entrypoint + Makefiles.
 #   Makefile (== Makefile.master) — production-safe, idempotent ops.
