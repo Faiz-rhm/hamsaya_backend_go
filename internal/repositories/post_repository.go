@@ -18,6 +18,7 @@ type PostRepository interface {
 	// Post CRUD
 	Create(ctx context.Context, post *models.Post) error
 	GetByID(ctx context.Context, postID string) (*models.Post, error)
+	GetIDByPublicToken(ctx context.Context, token string) (string, error)
 	CanViewAudience(ctx context.Context, postID string, viewerID string) (bool, error)
 	// GetByClientToken returns an existing post created with the given
 	// idempotency token for the user, or (nil, nil) if none. Backs the
@@ -130,9 +131,12 @@ func pointToWKT(p *pgtype.Point) interface{} {
 
 // Create creates a new post
 func (r *postRepository) Create(ctx context.Context, post *models.Post) error {
+	if post.Slug == "" {
+		post.Slug = models.PublicPostSlug(post.ID, post.Title)
+	}
 	query := `
 		INSERT INTO posts (
-			id, user_id, business_id, original_post_id, category_id,
+			id, slug, user_id, business_id, original_post_id, category_id,
 			title, description, type, status, visibility,
 			currency, price, discount, free, sold, is_promoted, country_code, contact_no, is_location,
 			start_date, start_time, end_date, end_time, event_state, interested_count, going_count, expired_at,
@@ -140,18 +144,18 @@ func (r *postRepository) Create(ctx context.Context, post *models.Post) error {
 			total_comments, total_likes, total_shares,
 			created_at, updated_at, client_token
 		) VALUES (
-			$1, $2, $3, $4, $5,
-			$6, $7, $8, $9, $10,
-			$11, $12, $13, $14, $15, $16, $17, $18, $19,
-			$20, $21, $22, $23, $24, $25, $26, $27,
-			ST_GeogFromText($28), ST_GeogFromText($29), $30, $31, $32, $33,
-			$34, $35, $36,
-			$37, $38, $39
+			$1, $2, $3, $4, $5, $6,
+			$7, $8, $9, $10, $11,
+			$12, $13, $14, $15, $16, $17, $18, $19, $20,
+			$21, $22, $23, $24, $25, $26, $27, $28,
+			ST_GeogFromText($29), ST_GeogFromText($30), $31, $32, $33, $34,
+			$35, $36, $37,
+			$38, $39, $40
 		)
 	`
 
 	_, err := r.db.Pool.Exec(ctx, query,
-		post.ID, post.UserID, post.BusinessID, post.OriginalPostID, post.CategoryID,
+		post.ID, post.Slug, post.UserID, post.BusinessID, post.OriginalPostID, post.CategoryID,
 		post.Title, post.Description, post.Type, post.Status, post.Visibility,
 		post.Currency, post.Price, post.Discount, post.Free, post.Sold, post.IsPromoted, post.CountryCode, post.ContactNo, post.IsLocation,
 		post.StartDate, post.StartTime, post.EndDate, post.EndTime, post.EventState, post.InterestedCount, post.GoingCount, post.ExpiredAt,
@@ -231,11 +235,19 @@ func (r *postRepository) GetByID(ctx context.Context, postID string) (*models.Po
 	return post, err
 }
 
+// GetIDByPublicToken resolves the non-identifying suffix embedded in a public post slug.
+func (r *postRepository) GetIDByPublicToken(ctx context.Context, token string) (string, error) {
+	var id string
+	err := r.db.Pool.QueryRow(ctx, `SELECT id::text FROM posts WHERE substring(md5(id::text), 1, 16) = $1 AND deleted_at IS NULL LIMIT 1`, token).Scan(&id)
+	return id, err
+}
+
 // Update updates a post
 func (r *postRepository) Update(ctx context.Context, post *models.Post) error {
 	query := `
 		UPDATE posts SET
 			title = $2,
+			slug = $24,
 			description = $3,
 			visibility = $4,
 			price = $5,
@@ -291,6 +303,7 @@ func (r *postRepository) Update(ctx context.Context, post *models.Post) error {
 		post.District,
 		post.Neighborhood,
 		time.Now(),
+		models.PublicPostSlug(post.ID, post.Title),
 	)
 
 	return err

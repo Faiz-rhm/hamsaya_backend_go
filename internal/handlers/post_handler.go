@@ -172,6 +172,21 @@ func (h *PostHandler) GetPost(c *gin.Context) {
 	utils.SendSuccess(c, http.StatusOK, "Post retrieved successfully", post)
 }
 
+// GetPostByPublicSlug returns a post using its readable URL slug.
+func (h *PostHandler) GetPostByPublicSlug(c *gin.Context) {
+	var viewerID *string
+	if id, exists := c.Get("user_id"); exists {
+		idStr := id.(string)
+		viewerID = &idStr
+	}
+	post, err := h.postService.GetPostByPublicSlug(c.Request.Context(), c.Param("slug"), viewerID)
+	if err != nil {
+		h.handleError(c, err)
+		return
+	}
+	utils.SendSuccess(c, http.StatusOK, "Post retrieved successfully", post)
+}
+
 // UpdatePost godoc
 // @Summary Update a post
 // @Description Update a post

@@ -1,0 +1,3 @@
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS slug TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_posts_slug ON posts (slug) WHERE slug IS NOT NULL;

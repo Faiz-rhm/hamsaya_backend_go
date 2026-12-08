@@ -69,6 +69,7 @@ func newPostRouter(
 	posts := r.Group("/api/v1/posts", authed)
 	posts.GET("", h.GetFeed)
 	posts.GET("/feed", h.GetPersonalizedFeed)
+	posts.GET("/slug/:slug", h.GetPostByPublicSlug)
 	posts.POST("", h.CreatePost)
 	posts.GET("/:post_id", h.GetPost)
 	posts.PUT("/:post_id", h.UpdatePost)

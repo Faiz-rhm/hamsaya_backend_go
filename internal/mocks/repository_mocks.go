@@ -251,6 +251,11 @@ func (m *MockPostRepository) GetByID(ctx context.Context, postID string) (*model
 	return args.Get(0).(*models.Post), args.Error(1)
 }
 
+func (m *MockPostRepository) GetIDByPublicToken(ctx context.Context, token string) (string, error) {
+	args := m.Called(ctx, token)
+	return args.String(0), args.Error(1)
+}
+
 func (m *MockPostRepository) Create(ctx context.Context, post *models.Post) error {
 	args := m.Called(ctx, post)
 	return args.Error(0)

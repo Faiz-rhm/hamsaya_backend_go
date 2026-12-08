@@ -514,6 +514,20 @@ func (s *PostService) GetPost(ctx context.Context, postID string, viewerID *stri
 	return s.enrichPost(ctx, post, viewerID)
 }
 
+// GetPostByPublicSlug resolves a readable public slug to its post without exposing its UUID in the URL.
+func (s *PostService) GetPostByPublicSlug(ctx context.Context, slug string, viewerID *string) (*models.PostResponse, error) {
+	parts := strings.Split(slug, "-")
+	token := parts[len(parts)-1]
+	if len(token) != 16 {
+		return nil, utils.NewNotFoundError("Post not found", nil)
+	}
+	id, err := s.postRepo.GetIDByPublicToken(ctx, token)
+	if err != nil {
+		return nil, utils.NewNotFoundError("Post not found", err)
+	}
+	return s.GetPost(ctx, id, viewerID)
+}
+
 // GetPostLikers returns the "liked by" payload: total likes, total views, and
 // the (paginated) list of likers newest-first.
 func (s *PostService) GetPostLikers(ctx context.Context, postID, viewerID string, limit, offset int) (*models.PostLikesResponse, error) {
@@ -1204,6 +1218,7 @@ func (s *PostService) buildPostResponse(
 ) *models.PostResponse {
 	response := &models.PostResponse{
 		ID:            post.ID,
+		Slug:          models.PublicPostSlug(post.ID, post.Title),
 		Type:          post.Type,
 		Title:         post.Title,
 		Description:   post.Description,
@@ -1360,6 +1375,7 @@ func setToSlice(s map[string]struct{}) []string {
 func (s *PostService) enrichPost(ctx context.Context, post *models.Post, viewerID *string) (*models.PostResponse, error) {
 	response := &models.PostResponse{
 		ID:            post.ID,
+		Slug:          models.PublicPostSlug(post.ID, post.Title),
 		Type:          post.Type,
 		Title:         post.Title,
 		Description:   post.Description,
@@ -1567,6 +1583,7 @@ func (s *PostService) enrichPost(ctx context.Context, post *models.Post, viewerI
 func (s *PostService) enrichPostSimple(ctx context.Context, post *models.Post, viewerID *string) (*models.PostResponse, error) {
 	response := &models.PostResponse{
 		ID:            post.ID,
+		Slug:          models.PublicPostSlug(post.ID, post.Title),
 		Type:          post.Type,
 		Title:         post.Title,
 		Description:   post.Description,

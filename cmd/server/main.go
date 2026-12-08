@@ -638,6 +638,7 @@ func main() {
 			posts.GET("/feed", authMiddleware.RequireAuth(), postHandler.GetPersonalizedFeed)
 			// Daily limit usage — must come before /:post_id for the same reason.
 			posts.GET("/daily-limits", authMiddleware.RequireAuth(), dailyLimitHandler.GetMyDailyLimits)
+			posts.GET("/slug/:slug", authMiddleware.OptionalAuth(), publicReadRL, postHandler.GetPostByPublicSlug)
 			posts.GET("/:post_id", authMiddleware.OptionalAuth(), publicReadRL, postHandler.GetPost)
 			// Users who liked a post (for the "liked by" sheet).
 			posts.GET("/:post_id/likes", authMiddleware.RequireAuth(), postAudience, postHandler.GetPostLikes)

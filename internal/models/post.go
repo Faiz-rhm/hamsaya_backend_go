@@ -39,6 +39,7 @@ const (
 // Post represents a post in the system
 type Post struct {
 	ID               string          `json:"id"`
+	Slug             string          `json:"-"`
 	UserID           *string         `json:"user_id,omitempty"`
 	BusinessID       *string         `json:"business_id,omitempty"`
 	OriginalPostID   *string         `json:"original_post_id,omitempty"`
@@ -236,6 +237,7 @@ type UpdatePostRequest struct {
 // PostResponse represents a post in API responses
 type PostResponse struct {
 	ID          string          `json:"id"`
+	Slug        string          `json:"slug"`
 	Type        PostType        `json:"type"`
 	Title       *string         `json:"title,omitempty"`
 	Description *string         `json:"description,omitempty"`

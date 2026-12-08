@@ -471,6 +471,7 @@ func (s *SearchService) enrichDiscoverPosts(ctx context.Context, posts []*models
 
 		result := &models.DiscoverPost{
 			ID:          post.ID,
+			Slug:        models.PublicPostSlug(post.ID, post.Title),
 			Type:        post.Type,
 			Title:       post.Title,
 			Description: post.Description,

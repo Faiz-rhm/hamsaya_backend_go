@@ -79,6 +79,7 @@ type DiscoverResponse struct {
 // DiscoverPost represents a post marker on the map
 type DiscoverPost struct {
 	ID          string    `json:"id"`
+	Slug        string    `json:"slug"`
 	Type        PostType  `json:"type"`
 	Title       *string   `json:"title,omitempty"`
 	Description *string   `json:"description,omitempty"`
