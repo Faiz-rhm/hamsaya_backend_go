@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/hamsaya/backend/internal/models"
 	"github.com/hamsaya/backend/internal/services"
 	"github.com/hamsaya/backend/internal/utils"
@@ -660,7 +661,7 @@ func (h *PostHandler) GetFeed(c *gin.Context) {
 	}
 
 	// Nearby and trending sort by computed values, so their cursors carry the
-	// next offset. Recent sorts by created_at and uses a timestamp cursor.
+	// next offset. Recent uses a timestamp and ID to resolve ties.
 	usesOffsetCursor := filter.SortBy == "trending" || filter.SortBy == "nearby"
 	if cursorStr := c.Query("cursor"); cursorStr != "" {
 		if usesOffsetCursor {
@@ -668,8 +669,16 @@ func (h *PostHandler) GetFeed(c *gin.Context) {
 				filter.Offset = offset
 				page = (offset / filter.Limit) + 1
 			}
-		} else if t, err := time.Parse(time.RFC3339Nano, cursorStr); err == nil {
-			filter.Cursor = &t
+		} else {
+			stamp, id, hasID := strings.Cut(cursorStr, "|")
+			if t, err := time.Parse(time.RFC3339Nano, stamp); err == nil {
+				if !hasID {
+					filter.Cursor = &t // Legacy timestamp-only cursor.
+				} else if parsed, err := uuid.Parse(id); err == nil {
+					filter.Cursor = &t
+					filter.CursorID = parsed.String()
+				}
+			}
 		}
 	}
 
@@ -711,7 +720,8 @@ func (h *PostHandler) GetFeed(c *gin.Context) {
 		if usesOffsetCursor {
 			sorts["next_cursor"] = strconv.Itoa(filter.Offset + filter.Limit)
 		} else {
-			sorts["next_cursor"] = posts[len(posts)-1].CreatedAt.UTC().Format(time.RFC3339Nano)
+			last := posts[len(posts)-1]
+			sorts["next_cursor"] = last.CreatedAt.UTC().Format(time.RFC3339Nano) + "|" + last.ID
 		}
 	}
 
@@ -1018,7 +1028,7 @@ func (h *PostHandler) UploadPostImage(c *gin.Context) {
 	}
 
 	// Upload image or video to storage (images 10MB, videos 50MB)
-	photo, err := h.storageService.UploadPostAttachment(c.Request.Context(), file, header)
+	photo, err := h.storageService.UploadPostAttachment(services.WithUploadOwner(c.Request.Context(), c.GetString("user_id")), file, header)
 	if err != nil {
 		h.handleError(c, err)
 		return

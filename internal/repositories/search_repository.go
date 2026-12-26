@@ -70,6 +70,7 @@ func (r *searchRepository) SearchPosts(ctx context.Context, filter *models.Searc
 	query += `
 		FROM posts p
 		WHERE p.deleted_at IS NULL
+			AND post_owner_is_active(p.user_id, p.business_id)
 			AND p.status = true
 			AND (p.type != 'SELL' OR p.sold = false)
 	`
@@ -492,6 +493,7 @@ func (r *searchRepository) GetDiscoverPosts(ctx context.Context, lat, lng, radiu
 			) / 1000 as distance
 		FROM posts p
 		WHERE p.deleted_at IS NULL
+			AND post_owner_is_active(p.user_id, p.business_id)
 			AND p.status = true
 			AND p.type IN ('EVENT', 'SELL')
 			AND can_view_post_audience(p.visibility, p.user_id, NULL)

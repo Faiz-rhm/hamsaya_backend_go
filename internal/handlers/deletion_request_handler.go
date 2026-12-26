@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/hamsaya/backend/internal/middleware"
@@ -49,13 +50,14 @@ func (h *DeletionRequestHandler) Create(c *gin.Context) {
 // List godoc
 // @Router /admin/deletion-requests [get]
 func (h *DeletionRequestHandler) List(c *gin.Context) {
-	status := c.Query("status")
-	rows, err := h.svc.List(c.Request.Context(), status, 100)
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "100"))
+	offset, _ := strconv.Atoi(c.Query("offset"))
+	rows, more, err := h.svc.List(c.Request.Context(), c.Query("status"), c.Query("search"), limit, max(0, offset))
 	if err != nil {
 		utils.SendError(c, http.StatusInternalServerError, "Query failed", err)
 		return
 	}
-	utils.SendSuccess(c, http.StatusOK, "ok", gin.H{"requests": rows})
+	utils.SendSuccess(c, http.StatusOK, "ok", gin.H{"requests": rows, "has_more": more})
 }
 
 type reviewBody struct {
@@ -76,7 +78,7 @@ func (h *DeletionRequestHandler) Approve(c *gin.Context) {
 	}
 	_ = h.adminService.LogAuditAction(c.Request.Context(), adminID, "approve_deletion_request",
 		"deletion_request", id, map[string]interface{}{"notes": body.Notes}, c.ClientIP())
-	utils.SendSuccess(c, http.StatusOK, "Approved + user deleted", nil)
+	utils.SendSuccess(c, http.StatusOK, "Approved", nil)
 }
 
 // Reject godoc

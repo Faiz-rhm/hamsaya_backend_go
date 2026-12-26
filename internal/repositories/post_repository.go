@@ -192,6 +192,7 @@ func (r *postRepository) CanViewAudience(ctx context.Context, postID string, vie
 	err := r.db.Pool.QueryRow(ctx, `
 		SELECT can_view_post_audience(visibility, user_id, $2::uuid)
 		FROM posts WHERE id = $1 AND deleted_at IS NULL
+		  AND post_owner_is_active(user_id, business_id)
 	`, postID, viewerID).Scan(&allowed)
 	return allowed, err
 }
@@ -210,6 +211,7 @@ func (r *postRepository) GetByID(ctx context.Context, postID string) (*models.Po
 			created_at, updated_at, deleted_at
 		FROM posts
 		WHERE id = $1 AND deleted_at IS NULL
+		  AND post_owner_is_active(user_id, business_id)
 	`
 
 	post := &models.Post{}
@@ -663,6 +665,7 @@ func (r *postRepository) GetUserBookmarks(ctx context.Context, userID string, li
 		INNER JOIN post_bookmarks pb ON p.id = pb.post_id
 		WHERE pb.user_id = $1 AND p.deleted_at IS NULL
 		  AND can_view_post_audience(p.visibility, p.user_id, $1)
+		  AND post_owner_is_active(p.user_id, p.business_id)
 		ORDER BY pb.created_at DESC
 		LIMIT $2 OFFSET $3
 	`
@@ -686,6 +689,7 @@ func (r *postRepository) GetUserEventPosts(ctx context.Context, userID string, e
 		INNER JOIN event_interests ei ON p.id = ei.post_id
 		WHERE ei.user_id = $1 AND ei.event_state = $2 AND p.deleted_at IS NULL AND p.type = $3
 		  AND can_view_post_audience(p.visibility, p.user_id, $1)
+		  AND post_owner_is_active(p.user_id, p.business_id)
 		ORDER BY ei.updated_at DESC
 		LIMIT $4 OFFSET $5
 	`
@@ -762,6 +766,7 @@ func (r *postRepository) GetFeed(ctx context.Context, filter *models.FeedFilter)
 			created_at, updated_at, deleted_at
 		FROM posts
 		WHERE deleted_at IS NULL
+		  AND post_owner_is_active(user_id, business_id)
 	`)
 
 	if !filter.IncludeInactive {
@@ -898,9 +903,15 @@ func (r *postRepository) GetFeed(ctx context.Context, filter *models.FeedFilter)
 	// Cursor-based pagination: when a cursor is provided, filter out older posts
 	// instead of using OFFSET (which degrades linearly with page depth).
 	if filter.Cursor != nil && filter.SortBy != "trending" && filter.SortBy != "nearby" {
-		fmt.Fprintf(&queryBuilder, " AND created_at < $%d", argCount)
-		args = append(args, *filter.Cursor)
-		argCount++
+		if filter.CursorID == "" {
+			fmt.Fprintf(&queryBuilder, " AND created_at < $%d", argCount)
+			args = append(args, *filter.Cursor)
+			argCount++
+		} else {
+			fmt.Fprintf(&queryBuilder, " AND (created_at, id) < ($%d, $%d::uuid)", argCount, argCount+1)
+			args = append(args, *filter.Cursor, filter.CursorID)
+			argCount += 2
+		}
 	}
 
 	// Sorting
@@ -928,7 +939,7 @@ func (r *postRepository) GetFeed(ctx context.Context, filter *models.FeedFilter)
 			queryBuilder.WriteString(" ORDER BY created_at DESC, id DESC")
 		}
 	default: // recent
-		queryBuilder.WriteString(" ORDER BY created_at DESC")
+		queryBuilder.WriteString(" ORDER BY created_at DESC, id DESC")
 	}
 
 	// Use LIMIT only (cursor replaces OFFSET for default/recent sorting)
@@ -950,6 +961,7 @@ func (r *postRepository) CountFeed(ctx context.Context, filter *models.FeedFilte
 		SELECT COUNT(*)
 		FROM posts
 		WHERE deleted_at IS NULL
+		  AND post_owner_is_active(user_id, business_id)
 	`)
 	if !filter.IncludeInactive {
 		queryBuilder.WriteString(" AND status = true")
@@ -1098,6 +1110,7 @@ func (r *postRepository) GetUserPosts(ctx context.Context, userID string, limit,
 			created_at, updated_at, deleted_at
 		FROM posts
 		WHERE user_id = $1 AND deleted_at IS NULL
+		  AND post_owner_is_active(user_id, business_id)
 		ORDER BY created_at DESC
 		LIMIT $2 OFFSET $3
 	`
@@ -1119,6 +1132,7 @@ func (r *postRepository) GetBusinessPosts(ctx context.Context, businessID string
 			created_at, updated_at, deleted_at
 		FROM posts
 		WHERE business_id = $1 AND deleted_at IS NULL
+		  AND post_owner_is_active(user_id, business_id)
 		ORDER BY created_at DESC
 		LIMIT $2 OFFSET $3
 	`
@@ -1179,6 +1193,7 @@ func (r *postRepository) CountPostsByUser(ctx context.Context, userID string) (i
 	query := `
 		SELECT COUNT(*) FROM posts
 		WHERE user_id = $1 AND deleted_at IS NULL
+		  AND post_owner_is_active(user_id, business_id)
 	`
 
 	var count int
@@ -1281,7 +1296,8 @@ func (r *postRepository) GetPostsByIDs(ctx context.Context, ids []string) ([]*mo
 		       total_comments, total_likes, total_shares,
 		       created_at, updated_at, deleted_at
 		FROM posts
-		WHERE id = ANY($1) AND deleted_at IS NULL AND status = true`
+		WHERE id = ANY($1) AND deleted_at IS NULL AND status = true
+		  AND post_owner_is_active(user_id, business_id)`
 	return r.queryPosts(ctx, query, ids)
 }
 

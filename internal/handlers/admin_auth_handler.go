@@ -187,7 +187,12 @@ func (h *AdminAuthHandler) AdminMFAVerify(c *gin.Context) {
 	)
 
 	resp.Tokens = nil
-	utils.SendSuccess(c, http.StatusOK, "MFA verification successful", resp)
+	utils.SendSuccess(c, http.StatusOK, "MFA verification successful", gin.H{
+		"user":               resp.User,
+		"profile":            resp.Profile,
+		"requires_mfa":       resp.RequiresMFA,
+		"custom_permissions": h.resolveCustomPerms(c, resp.User.ID),
+	})
 }
 
 // AdminLogout revokes the session, denylist the access token, and clears all

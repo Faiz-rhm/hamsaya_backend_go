@@ -111,6 +111,12 @@ func TestE2E_Auth_DeleteAccount(t *testing.T) {
 	require.NoError(t, json.Unmarshal(raw, &request))
 	require.NotEmpty(t, request.Data.RequestID)
 
+	postRequest, err := http.NewRequest(http.MethodGet, env.url("/api/v1/posts/"+postID), nil)
+	require.NoError(t, err)
+	hiddenPost := env.do(postRequest)
+	defer hiddenPost.Body.Close()
+	require.Equal(t, http.StatusNotFound, hiddenPost.StatusCode, "posts should be hidden while deletion awaits review")
+
 	// A pending deletion request must survive an attempted login.
 	loginResp := env.do(mustPost(env.url("/api/v1/auth/login"),
 		fmt.Sprintf(`{"email":%q,"password":"Password123!"}`, email)))
@@ -123,7 +129,7 @@ func TestE2E_Auth_DeleteAccount(t *testing.T) {
 	require.Equal(t, http.StatusOK, approval.StatusCode, string(approvalBody))
 	var status string
 	var hasUser, hasPost bool
-	err := env.db.Pool.QueryRow(context.Background(), `SELECT status,
+	err = env.db.Pool.QueryRow(context.Background(), `SELECT status,
 		EXISTS (SELECT 1 FROM users WHERE id=$2), EXISTS (SELECT 1 FROM posts WHERE id=$3)
 		FROM account_deletion_requests WHERE id=$1`, request.Data.RequestID, tokens.UserID, postID).Scan(&status, &hasUser, &hasPost)
 	require.NoError(t, err)

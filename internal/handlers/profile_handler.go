@@ -231,7 +231,7 @@ func (h *ProfileHandler) UploadAvatar(c *gin.Context) {
 	}
 
 	// Upload image
-	photo, err := h.storageService.UploadImage(c.Request.Context(), file, header, services.ImageTypeAvatar)
+	photo, err := h.storageService.UploadImage(services.WithUploadOwner(c.Request.Context(), c.GetString("user_id")), file, header, services.ImageTypeAvatar)
 	if err != nil {
 		h.handleError(c, err)
 		return
@@ -309,7 +309,7 @@ func (h *ProfileHandler) UploadCover(c *gin.Context) {
 	}
 
 	// Upload image
-	photo, err := h.storageService.UploadImage(c.Request.Context(), file, header, services.ImageTypeCover)
+	photo, err := h.storageService.UploadImage(services.WithUploadOwner(c.Request.Context(), c.GetString("user_id")), file, header, services.ImageTypeCover)
 	if err != nil {
 		h.handleError(c, err)
 		return

@@ -567,7 +567,7 @@ func (h *BusinessHandler) UploadAvatar(c *gin.Context) {
 	}
 
 	// Upload and process the image via storage service
-	photo, err := h.storageService.UploadImage(c.Request.Context(), file, header, services.ImageTypeAvatar)
+	photo, err := h.storageService.UploadImage(services.WithUploadOwner(c.Request.Context(), c.GetString("user_id")), file, header, services.ImageTypeAvatar)
 	if err != nil {
 		h.handleError(c, err)
 		return
@@ -621,7 +621,7 @@ func (h *BusinessHandler) UploadCover(c *gin.Context) {
 	}
 
 	// Upload and process the image via storage service
-	photo, err := h.storageService.UploadImage(c.Request.Context(), file, header, services.ImageTypeCover)
+	photo, err := h.storageService.UploadImage(services.WithUploadOwner(c.Request.Context(), c.GetString("user_id")), file, header, services.ImageTypeCover)
 	if err != nil {
 		h.handleError(c, err)
 		return
@@ -698,7 +698,7 @@ func (h *BusinessHandler) AddGalleryImage(c *gin.Context) {
 	}
 
 	// Upload and process the image via storage service
-	photo, err := h.storageService.UploadImage(c.Request.Context(), file, header, services.ImageTypePost)
+	photo, err := h.storageService.UploadImage(services.WithUploadOwner(c.Request.Context(), c.GetString("user_id")), file, header, services.ImageTypePost)
 	if err != nil {
 		h.handleError(c, err)
 		return

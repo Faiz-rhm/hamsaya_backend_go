@@ -1258,6 +1258,17 @@ func (h *AdminHandler) BroadcastNotification(c *gin.Context) {
 		utils.SendBadRequest(c, err.Error(), err)
 		return
 	}
+	if len(req.UserIDs) > 0 {
+		value, _ := c.Get("admin_user")
+		user, valid := value.(*models.User)
+		if !valid || !user.IsSuperAdmin() || !middleware.AllowsCustomAdminPermission(c, "NOTIFICATIONS_TARGETED") {
+			utils.SendForbidden(c, "Targeted notification permission required", utils.ErrForbidden)
+			return
+		}
+	} else if (len(req.Provinces) > 0 || req.Province != nil) && !middleware.AllowsCustomAdminPermission(c, "NOTIFICATIONS_PROVINCE") {
+		utils.SendForbidden(c, "Province notification permission required", utils.ErrForbidden)
+		return
+	}
 	
 	err := h.adminService.BroadcastNotification(c.Request.Context(), &req, adminID)
 	if err != nil {

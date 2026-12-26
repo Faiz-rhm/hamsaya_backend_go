@@ -96,6 +96,7 @@ func (r *fanoutRepository) GetPersonalizedFeed(ctx context.Context, viewerID str
 			`SELECT f.post_id, f.created_at FROM user_feeds f
 			 JOIN posts p ON p.id = f.post_id
 			 WHERE f.user_id = $1 AND p.deleted_at IS NULL AND p.status = true
+			   AND post_owner_is_active(p.user_id, p.business_id)
 			   AND can_view_post_audience(p.visibility, p.user_id, $1) AND f.created_at < $2
 			 ORDER BY f.created_at DESC LIMIT $3`,
 			viewerID, cursor, limit)
@@ -104,6 +105,7 @@ func (r *fanoutRepository) GetPersonalizedFeed(ctx context.Context, viewerID str
 			`SELECT f.post_id, f.created_at FROM user_feeds f
 			 JOIN posts p ON p.id = f.post_id
 			 WHERE f.user_id = $1 AND p.deleted_at IS NULL AND p.status = true
+			   AND post_owner_is_active(p.user_id, p.business_id)
 			   AND can_view_post_audience(p.visibility, p.user_id, $1)
 			 ORDER BY f.created_at DESC LIMIT $2`,
 			viewerID, limit)
@@ -142,6 +144,7 @@ func (r *fanoutRepository) GetCelebrityPostIDs(ctx context.Context, viewerID str
 		) fc ON fc.following_id = p.user_id
 		WHERE fc.fc > $2
 		  AND p.deleted_at IS NULL AND p.status = true
+		  AND post_owner_is_active(p.user_id, p.business_id)
 		  AND can_view_post_audience(p.visibility, p.user_id, $1)
 		  %s
 		ORDER BY p.created_at DESC LIMIT $3`, cursorClause)

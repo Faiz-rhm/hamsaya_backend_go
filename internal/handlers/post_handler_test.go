@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/hamsaya/backend/internal/mocks"
@@ -132,6 +133,46 @@ func TestPostHandler_GetFeedNearbyCursor(t *testing.T) {
 		assert.Equal(t, page+1, response.Meta.CurrentPage)
 		cursor = response.Meta.Sorts["next_cursor"]
 		assert.Equal(t, fmt.Sprint(page+1), cursor)
+	}
+	postRepo.AssertExpectations(t)
+}
+
+func TestPostHandler_GetFeedRecentCursorBreaksTimestampTies(t *testing.T) {
+	stamp := time.Date(2026, 12, 8, 4, 30, 37, 310454000, time.UTC)
+	ids := []string{"00112233-4455-6677-8899-aabbccddeeff", "00112233-4455-6677-8899-aabbccddee00"}
+	postRepo := &mocks.MockPostRepository{}
+	postRepo.On("CountFeed", mock.Anything, mock.Anything).Return(int64(2), nil).Twice()
+	for i, id := range ids {
+		postRepo.On("GetFeed", mock.Anything, mock.MatchedBy(func(filter *models.FeedFilter) bool {
+			if i == 0 {
+				return filter.Cursor == nil && filter.CursorID == ""
+			}
+			return filter.Cursor != nil && filter.Cursor.Equal(stamp) && filter.CursorID == ids[0]
+		})).Return([]*models.Post{{ID: id, Type: models.PostTypeSell, CreatedAt: stamp}}, nil).Once()
+		postRepo.On("GetAttachmentsByPostIDs", mock.Anything, []string{id}).Return(nil, nil).Once()
+		postRepo.On("GetEngagementStatusBatch", mock.Anything, postTestUserID, []string{id}).Return(nil, nil, nil).Once()
+	}
+	router := newMinimalPostRouter(t, postRepo)
+	cursor := ""
+	for _, id := range ids {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/posts?type=SELL&limit=1", nil)
+		query := req.URL.Query()
+		query.Set("cursor", cursor)
+		req.URL.RawQuery = query.Encode()
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		require.Equal(t, http.StatusOK, w.Code)
+		var response struct {
+			Data []models.PostResponse `json:"data"`
+			Meta struct {
+				Sorts map[string]string `json:"sorts"`
+			} `json:"meta"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &response))
+		require.Len(t, response.Data, 1)
+		require.Equal(t, id, response.Data[0].ID)
+		cursor = response.Meta.Sorts["next_cursor"]
+		require.Equal(t, stamp.Format(time.RFC3339Nano)+"|"+id, cursor)
 	}
 	postRepo.AssertExpectations(t)
 }

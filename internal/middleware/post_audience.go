@@ -22,6 +22,7 @@ func RequirePostAudience(db *database.DB, parameter string) gin.HandlerFunc {
 	query := `SELECT EXISTS (
 		SELECT 1 FROM posts
 		WHERE id = ` + postID + ` AND deleted_at IS NULL
+		  AND post_owner_is_active(user_id, business_id)
 		  AND can_view_post_audience(visibility, user_id, NULLIF($2, '')::uuid)
 	)`
 

@@ -91,7 +91,7 @@ func (h *BusinessVerificationHandler) SubmitVerification(c *gin.Context) {
 			utils.SendError(c, http.StatusBadRequest, "Failed to read document", err)
 			return
 		}
-		photo, err := h.storageService.UploadImage(c.Request.Context(), file, header, services.ImageTypeVerification)
+		photo, err := h.storageService.UploadImage(services.WithUploadOwner(c.Request.Context(), c.GetString("user_id")), file, header, services.ImageTypeVerification)
 		_ = file.Close()
 		if err != nil {
 			h.handleError(c, err)

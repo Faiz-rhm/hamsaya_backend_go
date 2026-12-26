@@ -19,6 +19,7 @@ import (
 	"github.com/hamsaya/backend/config"
 	"github.com/hamsaya/backend/internal/models"
 	"github.com/hamsaya/backend/internal/utils"
+	"github.com/hamsaya/backend/pkg/database"
 	"github.com/hamsaya/backend/pkg/nsfw"
 	"github.com/hamsaya/backend/pkg/storage"
 	"go.uber.org/zap"
@@ -45,10 +46,11 @@ const (
 
 // StorageService handles file storage operations
 type StorageService struct {
-	cfg       *config.Config
-	logger    *zap.Logger
-	client    *storage.Client
-	processor *storage.ImageProcessor
+	cfg            *config.Config
+	logger         *zap.Logger
+	client         *storage.Client
+	processor      *storage.ImageProcessor
+	accountMediaDB *database.DB
 	// nsfwClient is optional. When non-nil, every uploaded image (decoded
 	// bytes, pre-storage) is sent to the NSFW classifier sidecar. If the
 	// classifier marks IsExplicit, the upload is rejected with 400. Wiring
@@ -252,6 +254,9 @@ func (s *StorageService) UploadImage(ctx context.Context, file multipart.File, h
 		Width:     result.Width,
 		Height:    result.Height,
 		MimeType:  result.MimeType,
+	}
+	if err := s.recordAccountUpload(ctx, photo); err != nil {
+		return nil, err
 	}
 
 	s.logger.Info("Image uploaded",
@@ -502,6 +507,9 @@ func (s *StorageService) UploadPostAttachment(ctx context.Context, file multipar
 			}
 		}
 
+		if err := s.recordAccountUpload(ctx, photo); err != nil {
+			return nil, err
+		}
 		return photo, nil
 	}
 
@@ -535,12 +543,16 @@ func (s *StorageService) UploadPostAttachment(ctx context.Context, file multipar
 				MimeType: mimeBase,
 			}
 		}
-		return &models.Photo{
+		photo := &models.Photo{
 			URL:      result.URL,
 			Name:     header.Filename,
 			Size:     result.Size,
 			MimeType: result.MimeType,
-		}, nil
+		}
+		if err := s.recordAccountUpload(ctx, photo); err != nil {
+			return nil, err
+		}
+		return photo, nil
 	}
 
 	// Image: use existing 10MB limit and image processing.

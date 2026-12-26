@@ -176,13 +176,15 @@ type FacebookOAuthConfig struct {
 
 // StorageConfig holds object storage configuration
 type StorageConfig struct {
-	Endpoint   string
-	AccessKey  string
-	SecretKey  string
-	BucketName string
-	UseSSL     bool
-	Region     string
-	CDNURL     string
+	Endpoint         string
+	AccessKey        string
+	SecretKey        string
+	BucketName       string
+	UseSSL           bool
+	Region           string
+	CDNURL           string
+	CachePurgeZoneID string
+	CachePurgeToken  string
 	// PathStyle: true → public URLs include bucket (MinIO style).
 	// false → CDN_URL is bucket-scoped already (R2 r2.dev / bound domain).
 	// Default true (legacy). Set STORAGE_PATH_STYLE=false for R2.
@@ -343,13 +345,15 @@ func Load() (*Config, error) {
 			},
 		},
 		Storage: StorageConfig{
-			Endpoint:   viper.GetString("STORAGE_ENDPOINT"),
-			AccessKey:  viper.GetString("STORAGE_ACCESS_KEY"),
-			SecretKey:  viper.GetString("STORAGE_SECRET_KEY"),
-			BucketName: viper.GetString("STORAGE_BUCKET_NAME"),
-			UseSSL:     viper.GetBool("STORAGE_USE_SSL"),
-			Region:     viper.GetString("STORAGE_REGION"),
-			CDNURL:     viper.GetString("CDN_URL"),
+			Endpoint:         viper.GetString("STORAGE_ENDPOINT"),
+			AccessKey:        viper.GetString("STORAGE_ACCESS_KEY"),
+			SecretKey:        viper.GetString("STORAGE_SECRET_KEY"),
+			BucketName:       viper.GetString("STORAGE_BUCKET_NAME"),
+			UseSSL:           viper.GetBool("STORAGE_USE_SSL"),
+			Region:           viper.GetString("STORAGE_REGION"),
+			CDNURL:           viper.GetString("CDN_URL"),
+			CachePurgeZoneID: viper.GetString("CLOUDFLARE_CACHE_PURGE_ZONE_ID"),
+			CachePurgeToken:  viper.GetString("CLOUDFLARE_CACHE_PURGE_TOKEN"),
 			// Default true to preserve MinIO behavior when unset; R2 deploys
 			// must explicitly set STORAGE_PATH_STYLE=false in the env.
 			PathStyle: !viper.IsSet("STORAGE_PATH_STYLE") || viper.GetBool("STORAGE_PATH_STYLE"),

@@ -312,6 +312,7 @@ func main() {
 	mfaService := services.NewMFAService(mfaRepo, userRepo, passwordService, logger)
 	oauthService := services.NewOAuthService(cfg, userRepo, logger)
 	storageService := services.NewStorageService(cfg, logger)
+	storageService.TrackAccountUploads(db)
 
 	// Async WebP transcode pool. Opt-in via TRANSCODE_ASYNC=true so the
 	// existing synchronous-encode upload path keeps working until handlers
@@ -435,7 +436,7 @@ func main() {
 	}
 	backupHandler := handlers.NewBackupHandler(backupService, logger)
 
-	deletionRequestService := services.NewDeletionRequestService(db, logger)
+	deletionRequestService := services.NewDeletionRequestService(db, logger).WithStorage(storageService)
 	deletionRequestHandler := handlers.NewDeletionRequestHandler(deletionRequestService, adminService, logger)
 	savedSearchAdminHandler := handlers.NewSavedSearchAdminHandler(db, logger)
 
@@ -839,197 +840,201 @@ func main() {
 		adminOnly := authMiddleware.RequireAdminOnly()
 		superOnly := authMiddleware.RequireSuperAdmin()
 
+		requirePermission := func(permission string) gin.HandlerFunc {
+			return middleware.RequireCustomAdminPermission(customRoleRepo, logger, permission)
+		}
+
 		admin := v1.Group("/admin")
 		admin.Use(authMiddleware.RequireAdmin())
 		{
 			// Dashboard & Analytics — admin-tier (mods don't see analytics).
-			admin.GET("/stats", adminOnly, adminHandler.GetDashboardStats)
-			admin.GET("/inbox-counts", adminHandler.GetInboxCounts)
-			admin.GET("/analytics/users", adminOnly, adminHandler.GetUserAnalytics)
-			admin.GET("/analytics/posts", adminOnly, adminHandler.GetPostAnalytics)
-			admin.GET("/analytics/engagement", adminOnly, adminHandler.GetEngagementAnalytics)
-			admin.GET("/analytics/businesses", adminOnly, adminHandler.GetBusinessAnalytics)
-			admin.GET("/analytics/saved-search-alerts", adminOnly, savedSearchAdminHandler.Stats)
-			admin.GET("/revenue", adminOnly, adminHandler.GetRevenueSummary)
-			admin.GET("/top-content", adminHandler.GetTopContent)
+			admin.GET("/stats", adminOnly, requirePermission("ANALYTICS_VIEW"), adminHandler.GetDashboardStats)
+			admin.GET("/inbox-counts", requirePermission("REPORTS_VIEW"), adminHandler.GetInboxCounts)
+			admin.GET("/analytics/users", adminOnly, requirePermission("ANALYTICS_VIEW"), adminHandler.GetUserAnalytics)
+			admin.GET("/analytics/posts", adminOnly, requirePermission("ANALYTICS_VIEW"), adminHandler.GetPostAnalytics)
+			admin.GET("/analytics/engagement", adminOnly, requirePermission("ANALYTICS_VIEW"), adminHandler.GetEngagementAnalytics)
+			admin.GET("/analytics/businesses", adminOnly, requirePermission("ANALYTICS_VIEW"), adminHandler.GetBusinessAnalytics)
+			admin.GET("/analytics/saved-search-alerts", adminOnly, requirePermission("ANALYTICS_VIEW"), savedSearchAdminHandler.Stats)
+			admin.GET("/revenue", adminOnly, requirePermission("CREDITS_MANAGE"), adminHandler.GetRevenueSummary)
+			admin.GET("/top-content", requirePermission("ANALYTICS_VIEW"), adminHandler.GetTopContent)
 
 			// User Management — read for all admins; suspend/unsuspend admin-only;
 			// delete admin-only; role change super_admin-only.
-			admin.GET("/users", adminHandler.ListUsers)
-			admin.GET("/users/province-stats", adminHandler.GetUserProvinceStats)
-			admin.GET("/users/:user_id", adminHandler.GetUser)
-			admin.POST("/users/:user_id/suspend", adminOnly, adminHandler.SuspendUser)
-			admin.POST("/users/:user_id/unsuspend", adminOnly, adminHandler.UnsuspendUser)
-			admin.DELETE("/users/:user_id", adminOnly, adminHandler.DeleteUser)
-			admin.PUT("/users/:user_id/role", superOnly, adminHandler.UpdateUserRole)
-			admin.POST("/users/:user_id/force-disable-mfa", adminOnly, adminHandler.ForceDisableUserMFA)
-			admin.POST("/users/:user_id/logout-all", adminOnly, adminHandler.ForceLogoutUser)
-			admin.GET("/users/:user_id/sessions", adminOnly, adminHandler.UserSessionsList)
-			admin.POST("/users/:user_id/shadowban", adminOnly, adminHandler.SetUserShadowban)
-			admin.PATCH("/users/:user_id/verification", adminOnly, adminHandler.SetUserVerification)
-			admin.GET("/rate-limit-overrides", adminOnly, adminHandler.RateLimitOverridesList)
-			admin.PUT("/users/:user_id/rate-limit", adminOnly, adminHandler.SetRateLimitOverride)
-			admin.DELETE("/users/:user_id/rate-limit", adminOnly, adminHandler.DeleteRateLimitOverride)
+			admin.GET("/users", requirePermission("USERS_VIEW"), adminHandler.ListUsers)
+			admin.GET("/users/province-stats", requirePermission("USERS_VIEW"), adminHandler.GetUserProvinceStats)
+			admin.GET("/users/:user_id", requirePermission("USERS_VIEW"), adminHandler.GetUser)
+			admin.POST("/users/:user_id/suspend", adminOnly, requirePermission("USERS_MUTATE"), adminHandler.SuspendUser)
+			admin.POST("/users/:user_id/unsuspend", adminOnly, requirePermission("USERS_MUTATE"), adminHandler.UnsuspendUser)
+			admin.DELETE("/users/:user_id", adminOnly, requirePermission("USERS_DELETE"), adminHandler.DeleteUser)
+			admin.PUT("/users/:user_id/role", superOnly, requirePermission("USERS_CHANGE_ROLE"), adminHandler.UpdateUserRole)
+			admin.POST("/users/:user_id/force-disable-mfa", adminOnly, requirePermission("USERS_MUTATE"), adminHandler.ForceDisableUserMFA)
+			admin.POST("/users/:user_id/logout-all", adminOnly, requirePermission("USERS_FORCE_LOGOUT"), adminHandler.ForceLogoutUser)
+			admin.GET("/users/:user_id/sessions", adminOnly, requirePermission("USERS_FORCE_LOGOUT"), adminHandler.UserSessionsList)
+			admin.POST("/users/:user_id/shadowban", adminOnly, requirePermission("SHADOWBAN"), adminHandler.SetUserShadowban)
+			admin.PATCH("/users/:user_id/verification", adminOnly, requirePermission("USERS_VERIFICATION_OVERRIDE"), adminHandler.SetUserVerification)
+			admin.GET("/rate-limit-overrides", adminOnly, requirePermission("RATE_LIMITS_OVERRIDE"), adminHandler.RateLimitOverridesList)
+			admin.PUT("/users/:user_id/rate-limit", adminOnly, requirePermission("RATE_LIMITS_OVERRIDE"), adminHandler.SetRateLimitOverride)
+			admin.DELETE("/users/:user_id/rate-limit", adminOnly, requirePermission("RATE_LIMITS_OVERRIDE"), adminHandler.DeleteRateLimitOverride)
 
 			// Content Moderation — moderator-and-above.
-			admin.GET("/posts", adminHandler.ListAllPosts)
-			admin.GET("/posts/:post_id", adminHandler.GetPostDetail)
-			admin.DELETE("/posts/:post_id", adminHandler.DeletePost)
-			admin.POST("/posts/bulk-delete", adminHandler.BulkDeletePosts)
-			admin.PUT("/posts/:post_id/status", adminHandler.UpdatePostStatus)
-			admin.PATCH("/posts/:post_id", adminHandler.UpdatePost)
-			admin.GET("/comments", adminHandler.ListAllComments)
-			admin.GET("/comments/:comment_id", adminHandler.GetComment)
-			admin.PATCH("/comments/:comment_id", adminHandler.UpdateCommentContent)
-			admin.PUT("/comments/:comment_id/restore", adminHandler.RestoreComment)
-			admin.DELETE("/comments/:comment_id", adminHandler.DeleteComment)
-			admin.POST("/comments/bulk-delete", adminHandler.BulkDeleteComments)
+			admin.GET("/posts", requirePermission("POSTS_VIEW"), adminHandler.ListAllPosts)
+			admin.GET("/posts/:post_id", requirePermission("POSTS_VIEW"), adminHandler.GetPostDetail)
+			admin.DELETE("/posts/:post_id", requirePermission("POSTS_DELETE"), adminHandler.DeletePost)
+			admin.POST("/posts/bulk-delete", requirePermission("POSTS_DELETE"), adminHandler.BulkDeletePosts)
+			admin.PUT("/posts/:post_id/status", requirePermission("POSTS_MUTATE"), adminHandler.UpdatePostStatus)
+			admin.PATCH("/posts/:post_id", requirePermission("POSTS_MUTATE"), adminHandler.UpdatePost)
+			admin.GET("/comments", requirePermission("COMMENTS_VIEW"), adminHandler.ListAllComments)
+			admin.GET("/comments/:comment_id", requirePermission("COMMENTS_VIEW"), adminHandler.GetComment)
+			admin.PATCH("/comments/:comment_id", requirePermission("COMMENTS_MUTATE"), adminHandler.UpdateCommentContent)
+			admin.PUT("/comments/:comment_id/restore", requirePermission("COMMENTS_MUTATE"), adminHandler.RestoreComment)
+			admin.DELETE("/comments/:comment_id", requirePermission("COMMENTS_DELETE"), adminHandler.DeleteComment)
+			admin.POST("/comments/bulk-delete", requirePermission("COMMENTS_DELETE"), adminHandler.BulkDeleteComments)
 
 			// Reports — moderator-and-above.
-			admin.GET("/reports/posts", adminHandler.ListPostReports)
-			admin.GET("/reports/posts/:report_id", adminHandler.GetPostReport)
-			admin.GET("/reports/comments", adminHandler.ListCommentReports)
-			admin.GET("/reports/comments/:report_id", adminHandler.GetCommentReport)
-			admin.GET("/reports/users", adminHandler.ListUserReports)
-			admin.GET("/reports/users/:report_id", adminHandler.GetUserReport)
-			admin.GET("/reports/businesses", adminHandler.ListBusinessReports)
-			admin.GET("/reports/businesses/:report_id", adminHandler.GetBusinessReport)
-			admin.PUT("/reports/:report_type/:report_id/status", adminHandler.UpdateReportStatus)
+			admin.GET("/reports/posts", requirePermission("REPORTS_VIEW"), adminHandler.ListPostReports)
+			admin.GET("/reports/posts/:report_id", requirePermission("REPORTS_VIEW"), adminHandler.GetPostReport)
+			admin.GET("/reports/comments", requirePermission("REPORTS_VIEW"), adminHandler.ListCommentReports)
+			admin.GET("/reports/comments/:report_id", requirePermission("REPORTS_VIEW"), adminHandler.GetCommentReport)
+			admin.GET("/reports/users", requirePermission("REPORTS_VIEW"), adminHandler.ListUserReports)
+			admin.GET("/reports/users/:report_id", requirePermission("REPORTS_VIEW"), adminHandler.GetUserReport)
+			admin.GET("/reports/businesses", requirePermission("REPORTS_VIEW"), adminHandler.ListBusinessReports)
+			admin.GET("/reports/businesses/:report_id", requirePermission("REPORTS_VIEW"), adminHandler.GetBusinessReport)
+			admin.PUT("/reports/:report_type/:report_id/status", requirePermission("REPORTS_RESOLVE"), adminHandler.UpdateReportStatus)
 
 			// Feedback — list for all admins; resolve admin-only.
-			admin.GET("/feedback", adminHandler.ListFeedback)
-			admin.PUT("/feedback/:feedback_id/resolve", adminOnly, adminHandler.ResolveFeedback)
+			admin.GET("/feedback", requirePermission("REPORTS_VIEW"), adminHandler.ListFeedback)
+			admin.PUT("/feedback/:feedback_id/resolve", adminOnly, requirePermission("REPORTS_RESOLVE"), adminHandler.ResolveFeedback)
 
 			// Business Management — read+approve for all admins; create+delete admin-only.
-			admin.POST("/businesses", adminOnly, businessHandler.CreateBusinessForOwner)
-			admin.GET("/businesses", adminHandler.ListAllBusinesses)
-			admin.GET("/businesses/:business_id", adminHandler.GetBusinessDetail)
-			admin.PUT("/businesses/:business_id/status", adminHandler.UpdateBusinessStatus)
-			admin.DELETE("/businesses/:business_id", adminOnly, adminHandler.DeleteBusiness)
+			admin.POST("/businesses", adminOnly, requirePermission("BUSINESSES_APPROVE"), businessHandler.CreateBusinessForOwner)
+			admin.GET("/businesses", requirePermission("BUSINESSES_VIEW"), adminHandler.ListAllBusinesses)
+			admin.GET("/businesses/:business_id", requirePermission("BUSINESSES_VIEW"), adminHandler.GetBusinessDetail)
+			admin.PUT("/businesses/:business_id/status", requirePermission("BUSINESSES_APPROVE"), adminHandler.UpdateBusinessStatus)
+			admin.DELETE("/businesses/:business_id", adminOnly, requirePermission("BUSINESSES_DELETE"), adminHandler.DeleteBusiness)
 
 			// Business verification review queue — admin-only (grants a
 			// public trust mark; moderators don't review these).
-			admin.GET("/business-verifications", adminOnly, businessVerificationHandler.ListVerifications)
-			admin.PATCH("/business-verifications/:request_id", adminOnly, businessVerificationHandler.ReviewVerification)
+			admin.GET("/business-verifications", adminOnly, requirePermission("BUSINESSES_VIEW"), businessVerificationHandler.ListVerifications)
+			admin.PATCH("/business-verifications/:request_id", adminOnly, requirePermission("BUSINESSES_APPROVE"), businessVerificationHandler.ReviewVerification)
 
 			// Categories — admin-only (platform config).
-			admin.GET("/categories", adminOnly, categoryHandler.GetAllCategories)
-			admin.POST("/categories", adminOnly, categoryHandler.CreateCategory)
-			admin.PUT("/categories/:category_id", adminOnly, categoryHandler.UpdateCategory)
-			admin.DELETE("/categories/:category_id", adminOnly, categoryHandler.DeleteCategory)
+			admin.GET("/categories", adminOnly, requirePermission("CATEGORIES_MANAGE"), categoryHandler.GetAllCategories)
+			admin.POST("/categories", adminOnly, requirePermission("CATEGORIES_MANAGE"), categoryHandler.CreateCategory)
+			admin.PUT("/categories/:category_id", adminOnly, requirePermission("CATEGORIES_MANAGE"), categoryHandler.UpdateCategory)
+			admin.DELETE("/categories/:category_id", adminOnly, requirePermission("CATEGORIES_MANAGE"), categoryHandler.DeleteCategory)
 
 			// Push Notifications — broadcast admin-only; targeted super_admin-only
 			// (named-user push has higher abuse potential than mass broadcast).
-			admin.POST("/notifications/broadcast", adminOnly, adminHandler.BroadcastNotification)
-			admin.POST("/notifications/send", superOnly, adminHandler.SendTargetedNotification)
-			admin.GET("/notifications/history", adminOnly, adminHandler.ListBroadcastHistory)
+			admin.POST("/notifications/broadcast", adminOnly, requirePermission("NOTIFICATIONS_BROADCAST"), adminHandler.BroadcastNotification)
+			admin.POST("/notifications/send", superOnly, requirePermission("NOTIFICATIONS_TARGETED"), adminHandler.SendTargetedNotification)
+			admin.GET("/notifications/history", adminOnly, requirePermission("NOTIFICATIONS_BROADCAST"), adminHandler.ListBroadcastHistory)
 
 			// Audit Logs — admin-and-above. Mods don't audit other admins.
-			admin.GET("/audit-logs", adminOnly, adminHandler.ListAuditLogs)
+			admin.GET("/audit-logs", adminOnly, requirePermission("AUDIT_LOG_VIEW"), adminHandler.ListAuditLogs)
 
 			// Custom named roles — super_admin only for mutations, admin+ for reads.
-			admin.GET("/custom-roles", adminOnly, customRoleHandler.List)
-			admin.POST("/custom-roles", superOnly, customRoleHandler.Create)
-			admin.GET("/custom-roles/:role_id", adminOnly, customRoleHandler.Get)
-			admin.PUT("/custom-roles/:role_id", superOnly, customRoleHandler.Update)
-			admin.DELETE("/custom-roles/:role_id", superOnly, customRoleHandler.Delete)
-			admin.GET("/custom-roles/:role_id/users", adminOnly, customRoleHandler.ListRoleUsers)
-			admin.POST("/users/:user_id/custom-role", superOnly, customRoleHandler.Assign)
-			admin.GET("/users/:user_id/custom-role", adminOnly, customRoleHandler.GetUserCustomRole)
+			admin.GET("/custom-roles", adminOnly, requirePermission("ADMIN_ACCOUNTS_MANAGE"), customRoleHandler.List)
+			admin.POST("/custom-roles", superOnly, requirePermission("ADMIN_ACCOUNTS_MANAGE"), customRoleHandler.Create)
+			admin.GET("/custom-roles/:role_id", adminOnly, requirePermission("ADMIN_ACCOUNTS_MANAGE"), customRoleHandler.Get)
+			admin.PUT("/custom-roles/:role_id", superOnly, requirePermission("ADMIN_ACCOUNTS_MANAGE"), customRoleHandler.Update)
+			admin.DELETE("/custom-roles/:role_id", superOnly, requirePermission("ADMIN_ACCOUNTS_MANAGE"), customRoleHandler.Delete)
+			admin.GET("/custom-roles/:role_id/users", adminOnly, requirePermission("ADMIN_ACCOUNTS_MANAGE"), customRoleHandler.ListRoleUsers)
+			admin.POST("/users/:user_id/custom-role", superOnly, requirePermission("ADMIN_ACCOUNTS_MANAGE"), customRoleHandler.Assign)
+			admin.GET("/users/:user_id/custom-role", adminOnly, requirePermission("ADMIN_ACCOUNTS_MANAGE"), customRoleHandler.GetUserCustomRole)
 
 			// Admin Account Management — list admin-only; mutations super-only.
-			admin.GET("/accounts", adminOnly, adminHandler.ListAdmins)
-			admin.GET("/accounts/invites", adminOnly, adminHandler.ListAdminInvites)
-			admin.POST("/accounts/invites", superOnly, adminHandler.CreateAdminInvite)
-			admin.DELETE("/accounts/invites/:invite_id", superOnly, adminHandler.RevokeAdminInvite)
+			admin.GET("/accounts", adminOnly, requirePermission("ADMIN_ACCOUNTS_MANAGE"), adminHandler.ListAdmins)
+			admin.GET("/accounts/invites", adminOnly, requirePermission("ADMIN_ACCOUNTS_MANAGE"), adminHandler.ListAdminInvites)
+			admin.POST("/accounts/invites", superOnly, requirePermission("ADMIN_ACCOUNTS_MANAGE"), adminHandler.CreateAdminInvite)
+			admin.DELETE("/accounts/invites/:invite_id", superOnly, requirePermission("ADMIN_ACCOUNTS_MANAGE"), adminHandler.RevokeAdminInvite)
 
 			// IP / Device Bans — admin-only (safety hammer).
-			admin.GET("/bans/ip", adminOnly, adminHandler.ListIPBans)
-			admin.POST("/bans/ip", adminOnly, adminHandler.CreateIPBan)
-			admin.DELETE("/bans/ip/:ban_id", adminOnly, adminHandler.DeleteIPBan)
-			admin.GET("/bans/devices", adminOnly, adminHandler.ListDeviceBans)
-			admin.POST("/bans/devices", adminOnly, adminHandler.CreateDeviceBan)
-			admin.DELETE("/bans/devices/:ban_id", adminOnly, adminHandler.DeleteDeviceBan)
+			admin.GET("/bans/ip", adminOnly, requirePermission("BANS_MANAGE"), adminHandler.ListIPBans)
+			admin.POST("/bans/ip", adminOnly, requirePermission("BANS_MANAGE"), adminHandler.CreateIPBan)
+			admin.DELETE("/bans/ip/:ban_id", adminOnly, requirePermission("BANS_MANAGE"), adminHandler.DeleteIPBan)
+			admin.GET("/bans/devices", adminOnly, requirePermission("BANS_MANAGE"), adminHandler.ListDeviceBans)
+			admin.POST("/bans/devices", adminOnly, requirePermission("BANS_MANAGE"), adminHandler.CreateDeviceBan)
+			admin.DELETE("/bans/devices/:ban_id", adminOnly, requirePermission("BANS_MANAGE"), adminHandler.DeleteDeviceBan)
 
 			// Help chat — moderator-and-above.
-			admin.GET("/help-chat", helpChatHandler.AdminGetThreads)
-			admin.GET("/help-chat/:user_id", helpChatHandler.AdminGetUserThread)
-			admin.POST("/help-chat/:user_id/reply", helpChatHandler.AdminReply)
+			admin.GET("/help-chat", requirePermission("REPORTS_VIEW"), helpChatHandler.AdminGetThreads)
+			admin.GET("/help-chat/:user_id", requirePermission("REPORTS_VIEW"), helpChatHandler.AdminGetUserThread)
+			admin.POST("/help-chat/:user_id/reply", requirePermission("REPORTS_RESOLVE"), helpChatHandler.AdminReply)
 
 			// Daily-post-limit management — admin-only.
-			admin.GET("/daily-limits", adminOnly, dailyLimitHandler.AdminListLimits)
-			admin.PUT("/daily-limits/:post_type", adminOnly, dailyLimitHandler.AdminUpdateLimit)
-			admin.GET("/daily-limits/overrides", adminOnly, dailyLimitHandler.AdminListAllOverrides)
-			admin.GET("/users/:user_id/daily-limits", adminOnly, dailyLimitHandler.AdminListOverridesForUser)
-			admin.PUT("/users/:user_id/daily-limits/:post_type", adminOnly, dailyLimitHandler.AdminSetOverrideForUser)
-			admin.DELETE("/users/:user_id/daily-limits/:post_type", adminOnly, dailyLimitHandler.AdminDeleteOverrideForUser)
+			admin.GET("/daily-limits", adminOnly, requirePermission("DAILY_LIMITS_MANAGE"), dailyLimitHandler.AdminListLimits)
+			admin.PUT("/daily-limits/:post_type", adminOnly, requirePermission("DAILY_LIMITS_MANAGE"), dailyLimitHandler.AdminUpdateLimit)
+			admin.GET("/daily-limits/overrides", adminOnly, requirePermission("DAILY_LIMITS_OVERRIDE"), dailyLimitHandler.AdminListAllOverrides)
+			admin.GET("/users/:user_id/daily-limits", adminOnly, requirePermission("DAILY_LIMITS_OVERRIDE"), dailyLimitHandler.AdminListOverridesForUser)
+			admin.PUT("/users/:user_id/daily-limits/:post_type", adminOnly, requirePermission("DAILY_LIMITS_OVERRIDE"), dailyLimitHandler.AdminSetOverrideForUser)
+			admin.DELETE("/users/:user_id/daily-limits/:post_type", adminOnly, requirePermission("DAILY_LIMITS_OVERRIDE"), dailyLimitHandler.AdminDeleteOverrideForUser)
 
 			// Monetization — admin-only. The user-facing surface (advertiser
 			// submission, boost purchase, credit topup) lives elsewhere; these
 			// routes are oversight + ad review only.
-			admin.GET("/ads", adminOnly, monetizationHandler.ListAds)
-			admin.POST("/ads", adminOnly, monetizationHandler.CreateAd)
-			admin.GET("/ads/:ad_id", adminOnly, monetizationHandler.GetAd)
-			admin.PUT("/ads/:ad_id", adminOnly, monetizationHandler.UpdateAd)
-			admin.PUT("/ads/:ad_id/approve", adminOnly, monetizationHandler.ApproveAd)
-			admin.PUT("/ads/:ad_id/reject", adminOnly, monetizationHandler.RejectAd)
-			admin.DELETE("/ads/:ad_id", adminOnly, monetizationHandler.DeleteAd)
+			admin.GET("/ads", adminOnly, requirePermission("ADS_MANAGE"), monetizationHandler.ListAds)
+			admin.POST("/ads", adminOnly, requirePermission("ADS_MANAGE"), monetizationHandler.CreateAd)
+			admin.GET("/ads/:ad_id", adminOnly, requirePermission("ADS_MANAGE"), monetizationHandler.GetAd)
+			admin.PUT("/ads/:ad_id", adminOnly, requirePermission("ADS_MANAGE"), monetizationHandler.UpdateAd)
+			admin.PUT("/ads/:ad_id/approve", adminOnly, requirePermission("ADS_MANAGE"), monetizationHandler.ApproveAd)
+			admin.PUT("/ads/:ad_id/reject", adminOnly, requirePermission("ADS_MANAGE"), monetizationHandler.RejectAd)
+			admin.DELETE("/ads/:ad_id", adminOnly, requirePermission("ADS_MANAGE"), monetizationHandler.DeleteAd)
 
-			admin.GET("/credits", adminOnly, monetizationHandler.ListBalances)
-			admin.GET("/credits/:user_id", adminOnly, monetizationHandler.GetUserCredits)
-			admin.POST("/credits/:user_id/adjust", adminOnly, monetizationHandler.AdjustUserCredits)
+			admin.GET("/credits", adminOnly, requirePermission("CREDITS_MANAGE"), monetizationHandler.ListBalances)
+			admin.GET("/credits/:user_id", adminOnly, requirePermission("CREDITS_MANAGE"), monetizationHandler.GetUserCredits)
+			admin.POST("/credits/:user_id/adjust", adminOnly, requirePermission("CREDITS_MANAGE"), monetizationHandler.AdjustUserCredits)
 
-			admin.GET("/boosts", adminOnly, monetizationHandler.ListBoosts)
-			admin.PUT("/boosts/:boost_id/cancel", adminOnly, monetizationHandler.CancelBoost)
+			admin.GET("/boosts", adminOnly, requirePermission("BOOSTS_MANAGE"), monetizationHandler.ListBoosts)
+			admin.PUT("/boosts/:boost_id/cancel", adminOnly, requirePermission("BOOSTS_MANAGE"), monetizationHandler.CancelBoost)
 
 			// /admin/system/* — super_admin exclusive platform telemetry +
 			// feature-flag controls. RequireSuperAdmin replaces (not stacks
 			// with) the group middleware here, but Gin runs both — moderator
 			// requests are rejected by RequireSuperAdmin before reaching the
 			// handler, which is the desired behavior.
-			admin.GET("/system/build-info", superOnly, systemHandler.BuildInfo)
-			admin.GET("/system/health", superOnly, systemHandler.ServiceHealth)
-			admin.GET("/system/table-stats", superOnly, systemHandler.TableStats)
-			admin.GET("/system/sessions", superOnly, systemHandler.SessionsList)
-			admin.POST("/system/sessions/:session_id/revoke", superOnly, systemHandler.SessionRevoke)
-			admin.GET("/system/flags", superOnly, systemHandler.FlagsList)
-			admin.PUT("/system/flags/:key", superOnly, systemHandler.FlagsToggle)
-			admin.GET("/system/denylist-stats", superOnly, systemHandler.DenylistStats)
+			admin.GET("/system/build-info", superOnly, requirePermission("SYSTEM_HEALTH"), systemHandler.BuildInfo)
+			admin.GET("/system/health", superOnly, requirePermission("SYSTEM_HEALTH"), systemHandler.ServiceHealth)
+			admin.GET("/system/table-stats", superOnly, requirePermission("SYSTEM_HEALTH"), systemHandler.TableStats)
+			admin.GET("/system/sessions", superOnly, requirePermission("SYSTEM_SETTINGS"), systemHandler.SessionsList)
+			admin.POST("/system/sessions/:session_id/revoke", superOnly, requirePermission("SYSTEM_SETTINGS"), systemHandler.SessionRevoke)
+			admin.GET("/system/flags", superOnly, requirePermission("FEATURE_FLAGS"), systemHandler.FlagsList)
+			admin.PUT("/system/flags/:key", superOnly, requirePermission("FEATURE_FLAGS"), systemHandler.FlagsToggle)
+			admin.GET("/system/denylist-stats", superOnly, requirePermission("SYSTEM_HEALTH"), systemHandler.DenylistStats)
 
 			// Database backups (super_admin only — read history, trigger
 			// ad-hoc, presigned download). Restore is intentionally NOT a
 			// route; that operation must run from a trusted operator
 			// shell, never via the dashboard.
 			// Automod rules — admin CRUD.
-			admin.GET("/automod/rules", adminOnly, automodHandler.List)
-			admin.POST("/automod/rules", adminOnly, automodHandler.Create)
-			admin.PUT("/automod/rules/:id", adminOnly, automodHandler.Update)
-			admin.DELETE("/automod/rules/:id", adminOnly, automodHandler.Delete)
+			admin.GET("/automod/rules", adminOnly, requirePermission("AUTOMOD_MANAGE"), automodHandler.List)
+			admin.POST("/automod/rules", adminOnly, requirePermission("AUTOMOD_MANAGE"), automodHandler.Create)
+			admin.PUT("/automod/rules/:id", adminOnly, requirePermission("AUTOMOD_MANAGE"), automodHandler.Update)
+			admin.DELETE("/automod/rules/:id", adminOnly, requirePermission("AUTOMOD_MANAGE"), automodHandler.Delete)
 
 			// Media moderation queue — review uploaded attachments after publish.
-			admin.GET("/media-moderation", adminOnly, mediaModerationHandler.List)
-			admin.POST("/media-moderation/:attachment_id/approve", adminOnly, mediaModerationHandler.Approve)
-			admin.POST("/media-moderation/:attachment_id/reject", adminOnly, mediaModerationHandler.Reject)
+			admin.GET("/media-moderation", adminOnly, requirePermission("MEDIA_MODERATION"), mediaModerationHandler.List)
+			admin.POST("/media-moderation/:attachment_id/approve", adminOnly, requirePermission("MEDIA_MODERATION"), mediaModerationHandler.Approve)
+			admin.POST("/media-moderation/:attachment_id/reject", adminOnly, requirePermission("MEDIA_MODERATION"), mediaModerationHandler.Reject)
 
 			// GDPR / DSAR account deletion request queue.
-			admin.GET("/deletion-requests", adminOnly, deletionRequestHandler.List)
-			admin.POST("/deletion-requests", adminOnly, deletionRequestHandler.Create)
-			admin.POST("/deletion-requests/:id/approve", adminOnly, deletionRequestHandler.Approve)
-			admin.POST("/deletion-requests/:id/reject", adminOnly, deletionRequestHandler.Reject)
+			admin.GET("/deletion-requests", adminOnly, requirePermission("DELETION_REQUESTS_MANAGE"), deletionRequestHandler.List)
+			admin.POST("/deletion-requests", adminOnly, requirePermission("DELETION_REQUESTS_MANAGE"), deletionRequestHandler.Create)
+			admin.POST("/deletion-requests/:id/approve", adminOnly, requirePermission("DELETION_REQUESTS_MANAGE"), deletionRequestHandler.Approve)
+			admin.POST("/deletion-requests/:id/reject", adminOnly, requirePermission("DELETION_REQUESTS_MANAGE"), deletionRequestHandler.Reject)
 
-			admin.GET("/system/backups", superOnly, backupHandler.List)
-			admin.POST("/system/backups/run", superOnly, backupHandler.Run)
-			admin.GET("/system/backups/:id/download", superOnly, backupHandler.Download)
+			admin.GET("/system/backups", superOnly, requirePermission("BACKUPS_MANAGE"), backupHandler.List)
+			admin.POST("/system/backups/run", superOnly, requirePermission("BACKUPS_MANAGE"), backupHandler.Run)
+			admin.GET("/system/backups/:id/download", superOnly, requirePermission("BACKUPS_MANAGE"), backupHandler.Download)
 
 			// Application logs — super_admin only. Backed by the DBLogSink
 			// (pkg/observability) which mirrors warn+ entries to app_logs.
-			admin.GET("/logs", superOnly, appLogHandler.List)
+			admin.GET("/logs", superOnly, requirePermission("LOGS_VIEW"), appLogHandler.List)
 
 			// Business review moderation. Hide/unhide a review without deleting
 			// it (preserves audit trail; trigger updates aggregates).
-			admin.GET("/businesses/:business_id/reviews", businessReviewHandler.AdminListReviews)
-			admin.PATCH("/business-reviews/:review_id/hidden", businessReviewHandler.SetHidden)
-			admin.DELETE("/business-reviews/:review_id", businessReviewHandler.DeleteReview)
+			admin.GET("/businesses/:business_id/reviews", requirePermission("BUSINESSES_VIEW"), businessReviewHandler.AdminListReviews)
+			admin.PATCH("/business-reviews/:review_id/hidden", requirePermission("BUSINESSES_APPROVE"), businessReviewHandler.SetHidden)
+			admin.DELETE("/business-reviews/:review_id", requirePermission("BUSINESSES_APPROVE"), businessReviewHandler.DeleteReview)
 		}
 
 		// Public-facing ads — mobile feed fetches active placements without
@@ -1144,6 +1149,14 @@ func main() {
 			sugaredLogger.Warnw("Background job failed", "job", jobName, "error", err)
 		}
 	}
+
+	go func() {
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		for range ticker.C {
+			runIfLeader("account media deletion", "lock:account-media-deletion", 50*time.Second, deletionRequestService.RunMediaCleanup)
+		}
+	}()
 
 	// Background job: expire unsold SELL posts and notify owners (runs every hour).
 	// Leader-elected via Redis lock so only one instance executes per tick.
