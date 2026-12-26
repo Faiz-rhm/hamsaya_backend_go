@@ -41,22 +41,22 @@ func getInt32(key string) int32 {
 
 // Config holds all configuration for the application
 type Config struct {
-	Server    ServerConfig
-	Database  DatabaseConfig
-	Redis     RedisConfig
-	JWT       JWTConfig
-	OAuth     OAuthConfig
-	Storage   StorageConfig
+	Server     ServerConfig
+	Database   DatabaseConfig
+	Redis      RedisConfig
+	JWT        JWTConfig
+	OAuth      OAuthConfig
+	Storage    StorageConfig
 	Firebase   FirebaseConfig
 	APNs       APNsConfig
 	AppVersion AppVersionConfig
 	Geocoding  GeocodingConfig
-	RateLimit RateLimitConfig
-	Email     EmailConfig
-	CORS      CORSConfig
+	RateLimit  RateLimitConfig
+	Email      EmailConfig
+	CORS       CORSConfig
 	Monitoring MonitoringConfig
-	Crypto    CryptoConfig
-	Backup    BackupConfig
+	Crypto     CryptoConfig
+	Backup     BackupConfig
 }
 
 // BackupConfig holds database backup automation settings. The passphrase is
@@ -204,12 +204,16 @@ type FirebaseConfig struct {
 // the minimum/latest build is and shows a forced or soft upgrade prompt with a
 // store link. All env-driven so ops can bump it without a deploy of the app.
 type AppVersionConfig struct {
-	MinBuildIOS       int    // APP_MIN_BUILD_IOS — below this = forced update
-	LatestBuildIOS    int    // APP_LATEST_BUILD_IOS — below this = soft prompt
-	MinBuildAndroid   int    // APP_MIN_BUILD_ANDROID
-	LatestBuildAndroid int   // APP_LATEST_BUILD_ANDROID
-	StoreURLIOS       string // APP_STORE_URL_IOS
-	StoreURLAndroid   string // APP_STORE_URL_ANDROID
+	MinBuildIOS          int    // APP_MIN_BUILD_IOS — below this = forced update
+	LatestBuildIOS       int    // APP_LATEST_BUILD_IOS — below this = soft prompt
+	MinBuildAndroid      int    // APP_MIN_BUILD_ANDROID
+	LatestBuildAndroid   int    // APP_LATEST_BUILD_ANDROID
+	MinVersionIOS        string // APP_MIN_VERSION_IOS — marketing version, for example 1.1.11
+	LatestVersionIOS     string // APP_LATEST_VERSION_IOS
+	MinVersionAndroid    string // APP_MIN_VERSION_ANDROID
+	LatestVersionAndroid string // APP_LATEST_VERSION_ANDROID
+	StoreURLIOS          string // APP_STORE_URL_IOS
+	StoreURLAndroid      string // APP_STORE_URL_ANDROID
 
 	// ForceUpdate (APP_FORCE_UPDATE) makes *every* release mandatory: any build
 	// below LatestBuild gets the blocking update screen instead of the
@@ -245,12 +249,12 @@ type RateLimitConfig struct {
 
 // EmailConfig holds email configuration (SMTP and/or Resend)
 type EmailConfig struct {
-	SMTPHost          string
-	SMTPPort          string
-	User              string
-	Password          string
-	From              string
-	ResendAPIKey      string // When set, send via Resend API instead of SMTP
+	SMTPHost           string
+	SMTPPort           string
+	User               string
+	Password           string
+	From               string
+	ResendAPIKey       string // When set, send via Resend API instead of SMTP
 	EmailVerifyBaseURL string // Base URL for verification link (e.g. https://hamsaya.com or app deep link)
 	// AppLink is the smart deep link used in re-engagement emails (e.g. the
 	// AppsFlyer OneLink https://hamsaya.onelink.me/XXXX): opens the app if
@@ -372,13 +376,17 @@ func Load() (*Config, error) {
 			Production: viper.GetBool("APNS_PRODUCTION"),
 		},
 		AppVersion: AppVersionConfig{
-			MinBuildIOS:        viper.GetInt("APP_MIN_BUILD_IOS"),
-			LatestBuildIOS:     viper.GetInt("APP_LATEST_BUILD_IOS"),
-			MinBuildAndroid:    viper.GetInt("APP_MIN_BUILD_ANDROID"),
-			LatestBuildAndroid: viper.GetInt("APP_LATEST_BUILD_ANDROID"),
-			StoreURLIOS:        viper.GetString("APP_STORE_URL_IOS"),
-			StoreURLAndroid:    viper.GetString("APP_STORE_URL_ANDROID"),
-			ForceUpdate:        viper.GetBool("APP_FORCE_UPDATE"),
+			MinBuildIOS:          viper.GetInt("APP_MIN_BUILD_IOS"),
+			LatestBuildIOS:       viper.GetInt("APP_LATEST_BUILD_IOS"),
+			MinBuildAndroid:      viper.GetInt("APP_MIN_BUILD_ANDROID"),
+			LatestBuildAndroid:   viper.GetInt("APP_LATEST_BUILD_ANDROID"),
+			MinVersionIOS:        viper.GetString("APP_MIN_VERSION_IOS"),
+			LatestVersionIOS:     viper.GetString("APP_LATEST_VERSION_IOS"),
+			MinVersionAndroid:    viper.GetString("APP_MIN_VERSION_ANDROID"),
+			LatestVersionAndroid: viper.GetString("APP_LATEST_VERSION_ANDROID"),
+			StoreURLIOS:          viper.GetString("APP_STORE_URL_IOS"),
+			StoreURLAndroid:      viper.GetString("APP_STORE_URL_ANDROID"),
+			ForceUpdate:          viper.GetBool("APP_FORCE_UPDATE"),
 		},
 		Geocoding: GeocodingConfig{
 			APIKey:   viper.GetString("GEOCODING_API_KEY"),

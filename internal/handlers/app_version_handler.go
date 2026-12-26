@@ -24,10 +24,12 @@ func NewAppVersionHandler(cfg config.AppVersionConfig) *AppVersionHandler {
 
 // AppVersionResponse is what the mobile gate consumes.
 type AppVersionResponse struct {
-	Platform    string `json:"platform"`
-	MinBuild    int    `json:"min_build"`    // below this → force update (block)
-	LatestBuild int    `json:"latest_build"` // below this → soft prompt
-	StoreURL    string `json:"store_url"`
+	Platform      string `json:"platform"`
+	MinBuild      int    `json:"min_build"`    // below this → force update (block)
+	LatestBuild   int    `json:"latest_build"` // below this → soft prompt
+	MinVersion    string `json:"min_version"`
+	LatestVersion string `json:"latest_version"`
+	StoreURL      string `json:"store_url"`
 	// ForceUpdate promotes the soft prompt to a blocking one: below
 	// LatestBuild is treated exactly like below MinBuild. Set via
 	// APP_FORCE_UPDATE when every release must be mandatory.
@@ -47,11 +49,15 @@ func (h *AppVersionHandler) GetAppVersion(c *gin.Context) {
 	case "ios":
 		resp.MinBuild = h.cfg.MinBuildIOS
 		resp.LatestBuild = h.cfg.LatestBuildIOS
+		resp.MinVersion = h.cfg.MinVersionIOS
+		resp.LatestVersion = h.cfg.LatestVersionIOS
 		resp.StoreURL = h.cfg.StoreURLIOS
 	default:
 		resp.Platform = "android"
 		resp.MinBuild = h.cfg.MinBuildAndroid
 		resp.LatestBuild = h.cfg.LatestBuildAndroid
+		resp.MinVersion = h.cfg.MinVersionAndroid
+		resp.LatestVersion = h.cfg.LatestVersionAndroid
 		resp.StoreURL = h.cfg.StoreURLAndroid
 	}
 

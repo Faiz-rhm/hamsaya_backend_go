@@ -33,6 +33,9 @@ func (s *EngagementService) sendSavedSearchMatches(ctx context.Context) int {
 		    AND (saved.category_id IS NULL OR saved.category_id=p.category_id)
 		    AND (NOT saved.free_only OR p.free)
 		    AND (NOT saved.discount_only OR p.discount > 0)
+		    AND (saved.currency IS NULL OR saved.currency=p.currency)
+		    AND (saved.min_price IS NULL OR (CASE WHEN p.free THEN 0 ELSE p.price*(100-LEAST(100,GREATEST(0,p.discount)))/100 END) >= saved.min_price)
+		    AND (saved.max_price IS NULL OR (CASE WHEN p.free THEN 0 ELSE p.price*(100-LEAST(100,GREATEST(0,p.discount)))/100 END) <= saved.max_price)
 		    AND (saved.query='' OR strpos(lower(COALESCE(p.title,'')),lower(saved.query))>0
 		      OR strpos(lower(COALESCE(p.description,'')),lower(saved.query))>0
 		      OR strpos(lower(COALESCE(sc.name,'')),lower(saved.query))>0)
