@@ -919,13 +919,13 @@ func (r *postRepository) GetFeed(ctx context.Context, filter *models.FeedFilter)
 				ORDER BY ST_Distance(
 					address_location::geography,
 					ST_SetSRID(ST_MakePoint($%d, $%d), 4326)::geography
-				) ASC
+				) ASC, created_at DESC, id DESC
 			`, argCount, argCount+1)
 			args = append(args, *filter.Longitude, *filter.Latitude)
 			argCount += 2
 		} else {
 			// Fallback to recent if no location provided
-			queryBuilder.WriteString(" ORDER BY created_at DESC")
+			queryBuilder.WriteString(" ORDER BY created_at DESC, id DESC")
 		}
 	default: // recent
 		queryBuilder.WriteString(" ORDER BY created_at DESC")

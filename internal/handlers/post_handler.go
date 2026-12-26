@@ -659,19 +659,17 @@ func (h *PostHandler) GetFeed(c *gin.Context) {
 		}
 	}
 
-	// Cursor-based pagination.
-	// - recent/nearby: cursor is a RFC3339Nano timestamp (keyset on created_at)
-	// - trending:      cursor is a plain integer string representing the next OFFSET,
-	//                  because trending results are sorted by a computed score, not a
-	//                  stable column, so timestamp keyset pagination cannot be used.
+	// Nearby and trending sort by computed values, so their cursors carry the
+	// next offset. Recent sorts by created_at and uses a timestamp cursor.
+	usesOffsetCursor := filter.SortBy == "trending" || filter.SortBy == "nearby"
 	if cursorStr := c.Query("cursor"); cursorStr != "" {
-		if t, err := time.Parse(time.RFC3339Nano, cursorStr); err == nil {
+		if usesOffsetCursor {
+			if offset, err := strconv.Atoi(cursorStr); err == nil && offset >= 0 {
+				filter.Offset = offset
+				page = (offset / filter.Limit) + 1
+			}
+		} else if t, err := time.Parse(time.RFC3339Nano, cursorStr); err == nil {
 			filter.Cursor = &t
-		} else if t, err := time.Parse(time.RFC3339, cursorStr); err == nil {
-			filter.Cursor = &t
-		} else if offset, err := strconv.Atoi(cursorStr); err == nil && filter.SortBy == "trending" {
-			filter.Offset = offset
-			page = (offset/filter.Limit) + 1
 		}
 	}
 
@@ -709,11 +707,8 @@ func (h *PostHandler) GetFeed(c *gin.Context) {
 		"sort_by": filter.SortBy,
 	}
 
-	// Emit next_cursor for all sort modes.
-	// Trending uses an integer offset cursor (score-ranked, no stable keyset column).
-	// Recent/nearby use a RFC3339Nano timestamp cursor (keyset on created_at).
 	if len(posts) > 0 && len(posts) == filter.Limit {
-		if filter.SortBy == "trending" {
+		if usesOffsetCursor {
 			sorts["next_cursor"] = strconv.Itoa(filter.Offset + filter.Limit)
 		} else {
 			sorts["next_cursor"] = posts[len(posts)-1].CreatedAt.UTC().Format(time.RFC3339Nano)

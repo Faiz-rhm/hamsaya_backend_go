@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	"github.com/hamsaya/backend/internal/testutil"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
 
@@ -97,6 +99,41 @@ func newMinimalPostRouter(t *testing.T, postRepo *mocks.MockPostRepository) *gin
 		&mocks.MockEventRepository{},
 		&mocks.MockFanoutRepository{},
 	)
+}
+
+func TestPostHandler_GetFeedNearbyCursor(t *testing.T) {
+	postRepo := &mocks.MockPostRepository{}
+	postRepo.On("CountFeed", mock.Anything, mock.Anything).Return(int64(2), nil).Twice()
+	for offset, id := range []string{"nearest", "next-nearest"} {
+		postRepo.On("GetFeed", mock.Anything, mock.MatchedBy(func(filter *models.FeedFilter) bool {
+			return filter.SortBy == "nearby" && filter.Offset == offset && filter.Cursor == nil
+		})).Return([]*models.Post{{ID: id, Type: models.PostTypeSell}}, nil).Once()
+		postRepo.On("GetAttachmentsByPostIDs", mock.Anything, []string{id}).Return(nil, nil).Once()
+		postRepo.On("GetEngagementStatusBatch", mock.Anything, postTestUserID, []string{id}).
+			Return(nil, nil, nil).Once()
+	}
+	router := newMinimalPostRouter(t, postRepo)
+	path := "/api/v1/posts?type=SELL&sort_by=nearby&limit=1&latitude=34.55&longitude=69.16&radius_km=10"
+	cursor := ""
+	for page, id := range []string{"nearest", "next-nearest"} {
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path+"&cursor="+cursor, nil))
+		require.Equal(t, http.StatusOK, w.Code)
+		var response struct {
+			Data []models.PostResponse `json:"data"`
+			Meta struct {
+				CurrentPage int               `json:"currentPage"`
+				Sorts       map[string]string `json:"sorts"`
+			} `json:"meta"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &response))
+		require.Len(t, response.Data, 1)
+		assert.Equal(t, id, response.Data[0].ID)
+		assert.Equal(t, page+1, response.Meta.CurrentPage)
+		cursor = response.Meta.Sorts["next_cursor"]
+		assert.Equal(t, fmt.Sprint(page+1), cursor)
+	}
+	postRepo.AssertExpectations(t)
 }
 
 // --- CreatePost ---
